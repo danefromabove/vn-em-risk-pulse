@@ -58,12 +58,16 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 # 3. Generate flagship institutional audit bundle (JSON + MD + HTML)
 .venv/bin/vn-risk-pulse sample-case --out-dir out/sample-case
 
-# 4. Run audit on included example portfolios or live vnstock data feed
-.venv/bin/vn-risk-pulse audit --portfolio examples/retail_concentrated_portfolio.json --out-dir out/retail
+# 4. Run audit on included example JSON/CSV files or generate a Before-vs-After FTSE comparison
+.venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --out-dir out/csv-audit
+.venv/bin/vn-risk-pulse compare --baseline examples/retail_concentrated_portfolio.json --auto-ftse --out-dir out/comparison
 # .venv/bin/vn-risk-pulse sample-case --source vnstock --out-dir out/live-vn30
 
 # 5. Launch FastAPI server & interactive dashboard (http://127.0.0.1:8000)
 .venv/bin/vn-risk-pulse serve --host 127.0.0.1 --port 8000
+
+# 6. Or run via Docker (non-root container on port 8000)
+# docker build -t vn-em-risk-pulse . && docker run -p 8000:8000 vn-em-risk-pulse
 ```
 
 ---
@@ -78,6 +82,8 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 | `GET` | `/api/sample-portfolio` | Default flagship VN30 Post-FTSE Core configuration |
 | `POST` | `/api/audit` | Run full quantitative audit returning `AuditReport` JSON |
 | `POST` | `/api/report/html` | Generate standalone XSS-safe HTML5 executive report |
+| `POST` | `/api/compare` | Compare baseline vs. candidate or auto FTSE-rebalanced portfolio (`ComparisonReport`) |
+| `POST` | `/api/compare/html` | Generate standalone XSS-safe HTML5 Before-vs-After comparison report |
 
 ---
 
@@ -86,14 +92,16 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 ```
 src/vn_em_risk_pulse/
 ├── models.py            # Pydantic v2 schemas & finite-JSON validator
+├── io_utils.py          # CSV (`ticker,value_vnd` / `weight`) & JSON client loaders
 ├── data_provider.py     # Offline 16-stock VN30 simulator & optional vnstock live adapter
 ├── risk_engine.py       # Sharpe/Sortino, VaR/CVaR, Cornish-Fisher, Drawdown, HHI
 ├── liquidity_engine.py  # HOSE normal/-7% stress DTL, sqrt impact, FTSE EM readiness
 ├── validation_engine.py # Daily PSR/DSR/MinTRL gate & TC sensitivity grid
 ├── stress_engine.py     # 4 Vietnam macro/microstructure stress scenarios
 ├── auditor.py           # End-to-end diagnostic orchestrator & rule alerts
-├── reporter.py          # Markdown & XSS-safe HTML5 report renderers
-├── cli.py               # vn-risk-pulse CLI (sample-case, audit, serve)
+├── comparator.py        # Auto FTSE rebalance advisor & Before-vs-After delta engine
+├── reporter.py          # Markdown & XSS-safe HTML5 audit & comparison renderers
+├── cli.py               # vn-risk-pulse CLI (sample-case, audit, import-csv, compare, serve)
 ├── api.py               # FastAPI server
 └── static/index.html    # Interactive web cockpit
 ```
@@ -102,8 +110,11 @@ src/vn_em_risk_pulse/
 - [Post-FTSE Case Study](docs/case-study-vn-em-post-ftse.md)
 - [B2B Offer Ladder & Regulatory Checklist](docs/b2b-offer-and-legal-checklist.md)
 - [Launch & Outreach Kit](docs/launch-and-outreach-kit.md)
+- [Tier-1 B2B SOW Legal Template](docs/templates/tier1-audit-sow-template.md)
+- [30-Target Outreach CRM CSV](docs/templates/outreach-pipeline-template.csv)
 - [GitHub Actions CI Workflow](.github/workflows/ci.yml)
-- Example Portfolios: [`vn30_core_portfolio.json`](examples/vn30_core_portfolio.json), [`retail_concentrated_portfolio.json`](examples/retail_concentrated_portfolio.json)
+- [Dockerfile](Dockerfile)
+- Example Inputs: [`vn30_core_portfolio.json`](examples/vn30_core_portfolio.json), [`retail_concentrated_portfolio.json`](examples/retail_concentrated_portfolio.json), [`client_holdings_sample.csv`](examples/client_holdings_sample.csv)
 
 ---
 
