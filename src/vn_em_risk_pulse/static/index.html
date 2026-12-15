@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VN EM Risk Pulse — Quantitative Portfolio &amp; Liquidity Cockpit</title>
+<style>
+  :root {
+    --bg: #090e1a; --panel: #111827; --panel2: #0f172a; --border: #1e293b;
+    --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8; --accent2: #818cf8;
+    --pass: #10b981; --warn: #f59e0b; --fail: #ef4444;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 18px 28px; border-bottom: 1px solid var(--border); background: #0c1322; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  header h1 { margin: 0; font-size: 20px; letter-spacing: -0.01em; }
+  header p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .pill { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; border: 1px solid transparent; }
+  .pill.pass { background: rgba(16,185,129,.16); color: #34d399; border-color: rgba(16,185,129,.4); }
+  .pill.warn { background: rgba(245,158,11,.16); color: #fbbf24; border-color: rgba(245,158,11,.4); }
+  .pill.fail { background: rgba(239,68,68,.16); color: #f87171; border-color: rgba(239,68,68,.4); }
+  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 20px 28px; max-width: 1480px; margin: 0 auto; }
+  @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input, select { width: 100%; background: var(--panel2); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { cursor: pointer; border: 1px solid var(--border); background: var(--panel2); color: var(--text); padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; transition: .15s; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: linear-gradient(135deg, #0284c7, #4f46e5); border-color: transparent; color: #fff; }
+  button.primary:hover { filter: brightness(1.1); }
+  button.small { padding: 4px 8px; font-size: 11px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+  .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .kpi .v { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+  th { color: var(--muted); font-size: 11px; text-transform: uppercase; background: var(--panel2); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .neg { color: #f87171; font-weight: 600; }
+  .pos { color: #34d399; font-weight: 600; }
+  .err { background: rgba(239,68,68,.15); border: 1px solid rgba(239,68,68,.4); color: #fca5a5; padding: 10px 12px; border-radius: 8px; font-size: 12px; margin-bottom: 12px; display: none; }
+  .chart-wrap { width: 100%; overflow-x: auto; }
+  svg { width: 100%; height: auto; display: block; }
+  ul.diag { margin: 0 0 0 18px; padding: 0; font-size: 13px; }
+  ul.diag li { margin-bottom: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>VN EM Risk Pulse</h1>
+    <p>Post-FTSE Vietnam Emerging-Market Risk, HOSE Microstructure Liquidity &amp; DSR Overfit Gate</p>
+  </div>
+  <div id="top-badges" style="display:flex;gap:8px;align-items:center;">
+    <span class="pill" id="badge-gate">GATE: --</span>
+    <span class="pill" id="badge-liq">LIQUIDITY: --</span>
+    <span class="pill" id="badge-ftse">FTSE READY: --</span>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <div class="card">
+      <h2>Portfolio &amp; Gate Config</h2>
+      <div style="margin-bottom:10px;">
+        <label for="preset-select">Scenario Preset</label>
+        <select id="preset-select">
+          <option value="core">VN30 Post-FTSE Institutional Core (10B)</option>
+          <option value="retail">Retail Concentrated High-Beta Overfit (50B)</option>
+          <option value="institutional">FTSE Mega-Block Institutional Fund (500B)</option>
+        </select>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="port-name">Portfolio Name</label>
+        <input id="port-name" type="text" value="VN30 Post-FTSE Core Portfolio" />
+      </div>
+      <div class="row2">
+        <div>
+          <label for="aum-bn">AUM (Billion VND)</label>
+          <input id="aum-bn" type="number" step="1" min="0.1" value="10" />
+        </div>
+        <div>
+          <label for="num-trials">Backtest Trials (N)</label>
+          <input id="num-trials" type="number" step="1" min="1" value="12" />
+        </div>
+      </div>
+      <div class="row2">
+        <div>
+          <label for="tc-bps">Round-Trip TC (bps)</label>
+          <input id="tc-bps" type="number" step="5" min="0" value="40" />
+        </div>
+        <div>
+          <label for="turnover">Annual Turnover (x)</label>
+          <input id="turnover" type="number" step="0.25" min="0" value="1.5" />
+        </div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <label for="adv-cap">Max Daily ADV Participation (%)</label>
+        <input id="adv-cap" type="number" step="1" min="1" max="100" value="10" />
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Holdings Allocation</h2>
+      <div class="row2" style="grid-template-columns: 1fr auto; margin-bottom:8px;">
+        <select id="add-ticker"></select>
+        <button id="btn-add-ticker" type="button">+ Add</button>
+      </div>
+      <table id="holdings-table">
+        <thead><tr><th>Ticker</th><th class="num">Weight (%)</th><th></th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="btn-row">
+        <button id="btn-normalize" type="button">Normalize 100%</button>
+        <button id="btn-run" type="button" class="primary">Run Quant Audit</button>
+      </div>
+      <div class="btn-row">
+        <button id="btn-export-html" type="button">Download HTML Pack</button>
+        <button id="btn-export-json" type="button">Download JSON</button>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <div id="error-box" class="err"></div>
+
+    <div class="kpis" id="kpi-row"></div>
+
+    <div class="card">
+      <h2>Cumulative Return vs VNINDEX &amp; Drawdown Path</h2>
+      <div class="chart-wrap" id="chart-container"></div>
+    </div>
+
+    <div class="card">
+      <h2>HOSE Microstructure Liquidity &amp; FTSE EM Investability</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Ticker</th><th>Sector</th><th class="num">Weight</th><th class="num">ADV</th>
+              <th class="num">DTL Norm</th><th class="num">DTL Stress (-7%)</th>
+              <th class="num">Impact</th><th class="num">FOL Left</th><th>FTSE Ready</th>
+            </tr>
+          </thead>
+          <tbody id="pos-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="card">
+        <h2>Transaction Cost Sensitivity Matrix</h2>
+        <table>
+          <thead><tr><th class="num">TC (bps)</th><th class="num">Drag</th><th class="num">Net Return</th><th class="num">Net Sharpe</th></tr></thead>
+          <tbody id="tc-tbody"></tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Vietnam Macro &amp; HOSE Stress Tests</h2>
+        <table>
+          <thead><tr><th>Scenario</th><th class="num">Shock</th><th class="num">Loss (VND)</th><th class="num">Exit Days</th></tr></thead>
+          <tbody id="stress-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="row2">
+      <div class="card">
+        <h2>Warnings</h2>
+        <ul class="diag" id="warnings-list"></ul>
+      </div>
+      <div class="card">
+        <h2>Actionable Recommendations</h2>
+        <ul class="diag" id="recs-list"></ul>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  let universe = [];
+  let holdings = [];
+  let lastReport = null;
+
+  const presets = {
+    core: null, // populated from /api/sample-portfolio
+    retail: {
+      name: "Retail Concentrated Speculative Portfolio",
+      aum_vnd: 50_000_000_000,
+      num_trials: 250,
+      tc_bps_round_trip: 50,
+      annualized_turnover: 6.0,
+      adv_participation_cap: 0.10,
+      holdings: [
+        { ticker: "VHM", weight: 0.35 },
+        { ticker: "VND", weight: 0.25 },
+        { ticker: "TCB", weight: 0.20 },
+        { ticker: "GAS", weight: 0.20 }
+      ]
+    },
+    institutional: {
+      name: "FTSE Secondary EM 500B Block Mandate",
+      aum_vnd: 500_000_000_000,
+      num_trials: 8,
+      tc_bps_round_trip: 30,
+      annualized_turnover: 1.0,
+      adv_participation_cap: 0.10,
+      holdings: [
+        { ticker: "HPG", weight: 0.22 },
+        { ticker: "FPT", weight: 0.18 },
+        { ticker: "VCB", weight: 0.15 },
+        { ticker: "VHM", weight: 0.15 },
+        { ticker: "SSI", weight: 0.12 },
+        { ticker: "VNM", weight: 0.10 },
+        { ticker: "MWG", weight: 0.08 }
+      ]
+    }
+  };
+
+  const el = (id) => document.getElementById(id);
+  const fmtPct = (v) => (v * 100).toFixed(2) + "%";
+  const fmtBn = (v) => (v / 1e9).toFixed(2) + "B";
+
+  function showError(msg) {
+    const box = el("error-box");
+    if (!msg) { box.style.display = "none"; box.textContent = ""; return; }
+    box.textContent = msg;
+    box.style.display = "block";
+  }
+
+  function loadConfigIntoForm(cfg) {
+    el("port-name").value = cfg.name;
+    el("aum-bn").value = (cfg.aum_vnd / 1e9).toString();
+    el("num-trials").value = String(cfg.num_trials);
+    el("tc-bps").value = String(cfg.tc_bps_round_trip);
+    el("turnover").value = String(cfg.annualized_turnover);
+    el("adv-cap").value = String(Math.round(cfg.adv_participation_cap * 100));
+    holdings = cfg.holdings.map((h) => ({ ticker: h.ticker, pct: Number((h.weight * 100).toFixed(2)) }));
+    renderHoldings();
+  }
+
+  function renderHoldings() {
+    const tbody = el("holdings-table").querySelector("tbody");
+    tbody.innerHTML = "";
+    holdings.forEach((h, idx) => {
+      const tr = document.createElement("tr");
+      const tdSym = document.createElement("td");
+      tdSym.textContent = h.ticker;
+
+      const tdW = document.createElement("td");
+      tdW.className = "num";
+      const inp = document.createElement("input");
+      inp.type = "number";
+      inp.step = "0.5";
+      inp.min = "0.1";
+      inp.value = String(h.pct);
+      inp.style.width = "84px";
+      inp.style.textAlign = "right";
+      inp.addEventListener("change", () => { holdings[idx].pct = Math.max(0.1, Number(inp.value) || 0); });
+      tdW.appendChild(inp);
+
+      const tdRm = document.createElement("td");
+      tdRm.className = "num";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "small";
+      btn.textContent = "x";
+      btn.addEventListener("click", () => {
+        if (holdings.length <= 1) return;
+        holdings.splice(idx, 1);
+        renderHoldings();
+      });
+      tdRm.appendChild(btn);
+
+      tr.append(tdSym, tdW, tdRm);
+      tbody.appendChild(tr);
+    });
+  }
+
+  function normalizeHoldings() {
+    const sum = holdings.reduce((acc, h) => acc + Number(h.pct || 0), 0);
+    if (sum <= 0) return;
+    let running = 0;
+    holdings.forEach((h, idx) => {
+      if (idx === holdings.length - 1) {
+        h.pct = Number((100 - running).toFixed(2));
+      } else {
+        h.pct = Number(((h.pct / sum) * 100).toFixed(2));
+        running += h.pct;
+      }
+    });
+    renderHoldings();
+  }
+
+  function buildPayload() {
+    const totalPct = holdings.reduce((acc, h) => acc + Number(h.pct || 0), 0) || 100;
+    return {
+      name: el("port-name").value.trim() || "VN Equity Portfolio",
+      aum_vnd: Math.max(1e6, Number(el("aum-bn").value || 10) * 1e9),
+      num_trials: Math.max(1, parseInt(el("num-trials").value || "1", 10)),
+      tc_bps_round_trip: Math.max(0, Number(el("tc-bps").value || 40)),
+      annualized_turnover: Math.max(0, Number(el("turnover").value || 1.5)),
+      adv_participation_cap: Math.min(1.0, Math.max(0.01, Number(el("adv-cap").value || 10) / 100)),
+      data_source: "offline",
+      benchmark: "VNINDEX",
+      holdings: holdings.map((h) => ({ ticker: h.ticker, weight: Number((h.pct / totalPct).toFixed(6)) }))
+    };
+  }
+
+  function setBadge(elm, text, tone) {
+    elm.textContent = text;
+    elm.className = "pill " + tone;
+  }
+
+  function renderChart(ts) {
+    const container = el("chart-container");
+    container.innerHTML = "";
+    if (!ts || ts.length < 2) return;
+
+    const w = 880, h = 250, padL = 52, padR = 16, padT = 18, padB = 28;
+    const iw = w - padL - padR, ih = h - padT - padB;
+    const vals = ts.flatMap((p) => [p.portfolio_cum_return, p.benchmark_cum_return, p.portfolio_drawdown]);
+    const minY = Math.min(-0.05, ...vals);
+    const maxY = Math.max(0.05, ...vals);
+    const spanY = Math.max(0.01, maxY - minY);
+
+    const sx = (i) => padL + (i / (ts.length - 1)) * iw;
+    const sy = (v) => padT + ((maxY - v) / spanY) * ih;
+    const pathFor = (fn) => ts.map((pt, i) => `${i === 0 ? "M" : "L"}${sx(i).toFixed(1)},${sy(fn(pt)).toFixed(1)}`).join(" ");
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+    const zeroY = sy(0);
+    const zeroLine = document.createElementNS(svgNS, "line");
+    zeroLine.setAttribute("x1", String(padL)); zeroLine.setAttribute("x2", String(w - padR));
+    zeroLine.setAttribute("y1", String(zeroY)); zeroLine.setAttribute("y2", String(zeroY));
+    zeroLine.setAttribute("stroke", "#334155"); zeroLine.setAttribute("stroke-dasharray", "4 4");
+    svg.appendChild(zeroLine);
+
+    [
+      [pathFor((p) => p.portfolio_drawdown), "rgba(239,68,68,0.65)", "1.5"],
+      [pathFor((p) => p.benchmark_cum_return), "#94a3b8", "1.8"],
+      [pathFor((p) => p.portfolio_cum_return), "#38bdf8", "2.4"],
+    ].forEach(([d, stroke, sw]) => {
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", stroke);
+      path.setAttribute("stroke-width", sw);
+      svg.appendChild(path);
+    });
+
+    const labels = [
+      [8, padT + 10, `${(maxY * 100).toFixed(0)}%`],
+      [8, zeroY + 4, "0%"],
+      [8, h - padB, `${(minY * 100).toFixed(0)}%`],
+      [padL, h - 6, ts[0].date],
+      [w - 92, h - 6, ts[ts.length - 1].date],
+      [padL + 10, 14, "Blue: Portfolio | Slate: VNINDEX | Red: Drawdown"],
+    ];
+    labels.forEach(([lx, ly, txt]) => {
+      const t = document.createElementNS(svgNS, "text");
+      t.setAttribute("x", String(lx)); t.setAttribute("y", String(ly));
+      t.setAttribute("fill", "#94a3b8"); t.setAttribute("font-size", "11");
+      t.textContent = txt;
+      svg.appendChild(t);
+    });
+
+    container.appendChild(svg);
+  }
+
+  function renderReport(rep) {
+    lastReport = rep;
+    const v = rep.validation;
+    const r = rep.risk;
+    const l = rep.liquidity;
+
+    setBadge(el("badge-gate"), `GATE: ${v.gate_verdict}`, v.gate_verdict.toLowerCase());
+    setBadge(
+      el("badge-liq"),
+      `LIQUIDITY: GRADE ${l.liquidity_grade}`,
+      l.liquidity_grade <= "B" ? "pass" : l.liquidity_grade === "C" ? "warn" : "fail"
+    );
+    setBadge(
+      el("badge-ftse"),
+      `FTSE READY: ${l.ftse_investable_weight_pct.toFixed(0)}%`,
+      l.ftse_investable_weight_pct >= 70 ? "pass" : l.ftse_investable_weight_pct >= 40 ? "warn" : "fail"
+    );
+
+    const kpis = [
+      ["Ann Return (Gross)", fmtPct(r.annualized_return), `Vol: ${fmtPct(r.annualized_vol)} | Beta: ${r.beta.toFixed(2)}`],
+      ["Net Return / Sharpe", `${fmtPct(v.net_annual_return_at_base_tc)} / ${v.net_sharpe_at_base_tc.toFixed(2)}`, `Gross SR: ${r.sharpe_ratio.toFixed(2)} @ ${v.base_tc_bps}bps`],
+      ["DSR / PSR", `${v.dsr.toFixed(3)} / ${v.psr.toFixed(3)}`, `${v.num_trials} trials | MinTRL: ${v.min_trl_years ? v.min_trl_years.toFixed(2) + "y" : "N/A"}`],
+      ["Max DD / 1d CVaR95", `${fmtPct(r.max_drawdown)} / ${fmtPct(r.cvar_95_hist)}`, `Streak: ${r.max_drawdown_duration_days}d | CF VaR95: ${fmtPct(r.var_95_cf)}`],
+      ["HOSE Stress Exit", `${l.weighted_dtl_stress.toFixed(2)}d`, `5d Exit: ${l.pct_liquidated_in_5d.toFixed(1)}% | Eff N: ${r.effective_n.toFixed(2)}`],
+    ];
+    const kpiRow = el("kpi-row");
+    kpiRow.innerHTML = "";
+    kpis.forEach(([k, val, sub]) => {
+      const div = document.createElement("div");
+      div.className = "kpi";
+      const dk = document.createElement("div"); dk.className = "k"; dk.textContent = k;
+      const dv = document.createElement("div"); dv.className = "v"; dv.textContent = val;
+      const ds = document.createElement("div"); ds.className = "s"; ds.textContent = sub;
+      div.append(dk, dv, ds);
+      kpiRow.appendChild(div);
+    });
+
+    renderChart(rep.time_series);
+
+    const posBody = el("pos-tbody");
+    posBody.innerHTML = "";
+    l.positions.forEach((p) => {
+      const tr = document.createElement("tr");
+      [
+        [p.ticker, ""],
+        [p.sector, ""],
+        [fmtPct(p.weight), "num"],
+        [fmtBn(p.adv_vnd), "num"],
+        [p.days_to_liquidate_normal.toFixed(2) + "d", "num"],
+        [p.days_to_liquidate_hose_stress.toFixed(2) + "d", "num"],
+        [p.market_impact_bps.toFixed(1) + " bps", "num"],
+        [p.foreign_room_left_pct.toFixed(1) + "%", "num"],
+        [p.ftse_em_ready ? "READY" : "BLOCKED", p.ftse_em_ready ? "pos" : "neg"],
+      ].forEach(([txt, cls]) => {
+        const td = document.createElement("td");
+        td.textContent = txt;
+        if (cls) td.className = cls;
+        tr.appendChild(td);
+      });
+      posBody.appendChild(tr);
+    });
+
+    const tcBody = el("tc-tbody");
+    tcBody.innerHTML = "";
+    v.tc_sensitivity.forEach((pt) => {
+      const tr = document.createElement("tr");
+      [
+        `${pt.tc_bps_round_trip.toFixed(0)}`,
+        fmtPct(pt.annual_cost_drag),
+        fmtPct(pt.net_annual_return),
+        pt.net_sharpe.toFixed(2),
+      ].forEach((txt) => {
+        const td = document.createElement("td");
+        td.className = "num";
+        td.textContent = txt;
+        tr.appendChild(td);
+      });
+      tcBody.appendChild(tr);
+    });
+
+    const stBody = el("stress-tbody");
+    stBody.innerHTML = "";
+    rep.stress_tests.forEach((s) => {
+      const tr = document.createElement("tr");
+      const cells = [
+        [s.name, ""],
+        [fmtPct(s.portfolio_impact_pct), "num neg"],
+        [fmtBn(s.estimated_loss_vnd), "num"],
+        [s.estimated_exit_days_under_stress.toFixed(2) + "d", "num"],
+      ];
+      cells.forEach(([txt, cls]) => {
+        const td = document.createElement("td");
+        td.textContent = txt;
+        if (cls) td.className = cls;
+        tr.appendChild(td);
+      });
+      stBody.appendChild(tr);
+    });
+
+    const renderList = (listEl, items, fallback) => {
+      listEl.innerHTML = "";
+      (items.length ? items : [fallback]).forEach((msg) => {
+        const li = document.createElement("li");
+        li.textContent = msg;
+        listEl.appendChild(li);
+      });
+    };
+    renderList(el("warnings-list"), rep.warnings, "No critical threshold warnings flagged.");
+    renderList(el("recs-list"), rep.actionable_recommendations, "Maintain current risk budget.");
+  }
+
+  async function runAudit() {
+    showError("");
+    const payload = buildPayload();
+    try {
+      const res = await fetch("/api/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || "Audit request failed.");
+      }
+      renderReport(await res.json());
+    } catch (e) {
+      showError(e.message || String(e));
+    }
+  }
+
+  async function exportHtml() {
+    showError("");
+    try {
+      const res = await fetch("/api/report/html", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildPayload()),
+      });
+      if (!res.ok) throw new Error("Failed to generate HTML report.");
+      const blob = new Blob([await res.text()], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "vn-em-risk-pulse-audit.html";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      showError(e.message || String(e));
+    }
+  }
+
+  function exportJson() {
+    if (!lastReport) return;
+    const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "vn-em-risk-pulse-audit.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function init() {
+    const [uniRes, sampleRes] = await Promise.all([
+      fetch("/api/universe"),
+      fetch("/api/sample-portfolio"),
+    ]);
+    universe = await uniRes.json();
+    presets.core = await sampleRes.json();
+
+    const sel = el("add-ticker");
+    universe.forEach((u) => {
+      const opt = document.createElement("option");
+      opt.value = u.ticker;
+      opt.textContent = `${u.ticker} — ${u.sector}`;
+      sel.appendChild(opt);
+    });
+
+    el("preset-select").addEventListener("change", (ev) => {
+      const chosen = presets[ev.target.value];
+      if (chosen) { loadConfigIntoForm(chosen); runAudit(); }
+    });
+    el("btn-add-ticker").addEventListener("click", () => {
+      const sym = sel.value;
+      if (holdings.some((h) => h.ticker === sym)) return;
+      holdings.push({ ticker: sym, pct: 10 });
+      renderHoldings();
+    });
+    el("btn-normalize").addEventListener("click", normalizeHoldings);
+    el("btn-run").addEventListener("click", runAudit);
+    el("btn-export-html").addEventListener("click", exportHtml);
+    el("btn-export-json").addEventListener("click", exportJson);
+
+    loadConfigIntoForm(presets.core);
+    await runAudit();
+  }
+
+  init().catch((err) => showError(err.message || String(err)));
+})();
+</script>
+</body>
+</html>
