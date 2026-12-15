@@ -124,7 +124,7 @@ def run_portfolio_audit(
     seed: int = 20260921,
 ) -> AuditReport:
     """Execute full tail-risk, HOSE liquidity, statistical DSR, and macro stress audit."""
-    provider = get_data_provider(portfolio.data_source)
+    provider = get_data_provider(portfolio.data_source, prices_dir=portfolio.prices_dir)
     tickers = [h.ticker for h in portfolio.holdings]
     if isinstance(provider, OfflineVNDataProvider):
         dataset = provider.load(tickers, n_days=n_days, seed=seed)

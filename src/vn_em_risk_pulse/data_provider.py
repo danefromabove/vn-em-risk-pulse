@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Literal
+from pathlib import Path
+from typing import Any, Literal
 
 import numpy as np
 import pandas as pd
@@ -311,11 +312,38 @@ class OfflineVNDataProvider:
         )
 
 
+def _normalize_ohlcv_df(raw_df: pd.DataFrame, symbol: str) -> pd.DataFrame:
+    """Normalize time/date column or DatetimeIndex OHLCV frame into sorted DatetimeIndex."""
+    df = raw_df.copy()
+    df.columns = [str(c).strip().lower() for c in df.columns]
+    if "time" in df.columns:
+        df["_dt"] = pd.to_datetime(df["time"])
+        df = df.set_index("_dt")
+    elif "date" in df.columns:
+        df["_dt"] = pd.to_datetime(df["date"])
+        df = df.set_index("_dt")
+    elif isinstance(df.index, pd.DatetimeIndex):
+        df = df.copy()
+    else:
+        raise ValueError(f"Market history for '{symbol}' must contain 'time', 'date', or a DatetimeIndex.")
+
+    if "close" not in df.columns:
+        raise ValueError(f"Market history for '{symbol}' must contain a 'close' column.")
+
+    df["close"] = pd.to_numeric(df["close"], errors="coerce")
+    if "volume" in df.columns:
+        df["volume"] = pd.to_numeric(df["volume"], errors="coerce")
+    df = df.dropna(subset=["close"]).sort_index()
+    if df.empty:
+        raise ValueError(f"Market history for '{symbol}' contains zero valid close rows.")
+    return df
+
+
 def _estimate_live_adv_vnd(df: pd.DataFrame, default_adv: float = 50_000_000_000.0) -> float:
-    """Estimate trailing 60-day ADV in VND, normalizing VCI thousand-VND close quotes when needed."""
+    """Estimate trailing 60-day ADV in VND, normalizing thousand-VND close quotes when needed."""
     if "volume" not in df.columns or "close" not in df.columns or df.empty:
         return default_adv
-    tail = df.sort_values("time").tail(60)
+    tail = df.sort_index().tail(60)
     close_s = pd.to_numeric(tail["close"], errors="coerce")
     vol_s = pd.to_numeric(tail["volume"], errors="coerce")
     valid_close = close_s.dropna()
@@ -329,8 +357,66 @@ def _estimate_live_adv_vnd(df: pd.DataFrame, default_adv: float = 50_000_000_000
     return float(pos_turnover.mean())
 
 
+def _build_metadata(sym: str, normalized_df: pd.DataFrame) -> StockMetadata:
+    if sym in VN30_UNIVERSE:
+        return VN30_UNIVERSE[sym]
+    return StockMetadata(
+        ticker=sym,
+        name=sym,
+        sector="Other",
+        adv_vnd=_estimate_live_adv_vnd(normalized_df),
+        free_float_pct=40.0,
+        foreign_room_left_pct=10.0,
+        ftse_em_candidate=False,
+    )
+
+
+def _align_panel_to_dataset(
+    series_map: dict[str, pd.Series],
+    benchmark_raw: pd.Series,
+    meta_out: dict[str, StockMetadata],
+    source: str,
+) -> MarketDataset:
+    panel = pd.DataFrame(series_map).dropna()
+    aligned_idx = panel.index.intersection(benchmark_raw.index)
+    panel = panel.loc[aligned_idx]
+    benchmark = benchmark_raw.loc[aligned_idx].rename("VNINDEX")
+    if len(panel) < 20:
+        raise RuntimeError(
+            f"Insufficient overlapping observations (<20 days) from {source} market data source."
+        )
+    return MarketDataset(
+        prices=panel,
+        benchmark_prices=benchmark,
+        metadata=meta_out,
+        source=source,
+        period_start=str(panel.index[0].date()),
+        period_end=str(panel.index[-1].date()),
+    )
+
+
 class VnstockDataProvider:
-    """Live Vietnam market data adapter powered by optional `vnstock` dependency."""
+    """Live Vietnam market adapter supporting Vnstock Gen 5/6 (`Market`) and legacy `Vnstock()`."""
+
+    @staticmethod
+    def _fetch_ohlcv(vnstock_mod: Any, symbol: str, start_dt: str, end_dt: str, is_index: bool = False) -> pd.DataFrame:
+        market_cls = getattr(vnstock_mod, "Market", None)
+        if market_cls is not None:
+            market = market_cls()
+            if is_index and hasattr(market, "index"):
+                return market.index(symbol).ohlcv(start=start_dt, end=end_dt, interval="1D")
+            if hasattr(market, "equity"):
+                return market.equity(symbol).ohlcv(start=start_dt, end=end_dt, interval="1D")
+
+        legacy_cls = getattr(vnstock_mod, "Vnstock", None)
+        if legacy_cls is not None:
+            return legacy_cls().stock(symbol=symbol, source="VCI").quote.history(
+                start=start_dt, end=end_dt
+            )
+
+        raise RuntimeError(
+            "Unsupported vnstock API surface (expected Market().equity().ohlcv or Vnstock().stock().quote.history)."
+        )
 
     def load(
         self,
@@ -342,11 +428,12 @@ class VnstockDataProvider:
             raise ValueError("Must supply at least one ticker to load live market data.")
 
         try:
-            from vnstock import Vnstock  # type: ignore[import-not-found]
+            import vnstock as vnstock_mod  # type: ignore[import-not-found]
         except ImportError as exc:
             raise RuntimeError(
-                "Optional live dependency 'vnstock' is not installed. "
-                "Install with `pip install 'vn-em-risk-pulse[live]'` or use data_source='offline'."
+                "Optional dependency 'vnstock' is not available in this environment. "
+                "Following Decree 363/2026/NĐ-CP & Vnstock gen 4/5 transition, supply local broker CSVs "
+                "via `data_source='csv'` (`--source csv --prices-dir <dir>`) or `data_source='offline'`."
             ) from exc
 
         end_dt = end or date.today().isoformat()
@@ -357,65 +444,83 @@ class VnstockDataProvider:
         meta_out: dict[str, StockMetadata] = {}
 
         try:
-            client = Vnstock()
             for sym in normalized:
-                hist = client.stock(symbol=sym, source="VCI").quote.history(start=start_dt, end=end_dt)
+                hist = self._fetch_ohlcv(vnstock_mod, sym, start_dt, end_dt, is_index=False)
                 if hist is None or hist.empty:
-                    raise RuntimeError(f"Empty price history returned by vnstock for {sym}.")
-                df = hist.copy()
-                df["time"] = pd.to_datetime(df["time"])
-                series_map[sym] = df.set_index("time")["close"].astype(float).sort_index()
-                if sym in VN30_UNIVERSE:
-                    meta_out[sym] = VN30_UNIVERSE[sym]
-                else:
-                    meta_out[sym] = StockMetadata(
-                        ticker=sym,
-                        name=sym,
-                        sector="Other",
-                        adv_vnd=_estimate_live_adv_vnd(df),
-                        free_float_pct=40.0,
-                        foreign_room_left_pct=10.0,
-                        ftse_em_candidate=False,
+                    raise RuntimeError(
+                        f"Empty price history returned by vnstock for {sym}. "
+                        "Check your Decree 363/2026/NĐ-CP Vnstock Gen 6 / broker API key or use "
+                        "`--source csv --prices-dir <dir>`."
                     )
+                df = _normalize_ohlcv_df(hist, sym)
+                series_map[sym] = df["close"].astype(float)
+                meta_out[sym] = _build_metadata(sym, df)
 
-            idx_hist = client.stock(symbol="VNINDEX", source="VCI").quote.history(
-                start=start_dt, end=end_dt
-            )
+            idx_hist = self._fetch_ohlcv(vnstock_mod, "VNINDEX", start_dt, end_dt, is_index=True)
             if idx_hist is None or idx_hist.empty:
                 raise RuntimeError("Empty benchmark history returned by vnstock for VNINDEX.")
-            idx_df = idx_hist.copy()
-            idx_df["time"] = pd.to_datetime(idx_df["time"])
-            benchmark_raw = idx_df.set_index("time")["close"].astype(float).sort_index()
+            idx_df = _normalize_ohlcv_df(idx_hist, "VNINDEX")
+            benchmark_raw = idx_df["close"].astype(float)
         except Exception as exc:
             if isinstance(exc, RuntimeError):
                 raise
             raise RuntimeError(f"Live vnstock fetch failed: {exc}") from exc
 
-        panel = pd.DataFrame(series_map).dropna()
-        aligned_idx = panel.index.intersection(benchmark_raw.index)
-        panel = panel.loc[aligned_idx]
-        benchmark = benchmark_raw.loc[aligned_idx].rename("VNINDEX")
-        if len(panel) < 20:
-            raise RuntimeError("Insufficient overlapping observations (<20 days) from live vnstock.")
+        return _align_panel_to_dataset(series_map, benchmark_raw, meta_out, source="vnstock")
 
-        return MarketDataset(
-            prices=panel,
-            benchmark_prices=benchmark,
-            metadata=meta_out,
-            source="vnstock",
-            period_start=str(panel.index[0].date()),
-            period_end=str(panel.index[-1].date()),
-        )
+
+class LocalCSVMarketDataProvider:
+    """Decree 363/2026/NĐ-CP compliant BYOD loader reading local `<TICKER>.csv` & `VNINDEX.csv` files."""
+
+    def __init__(self, prices_dir: str | Path) -> None:
+        self.prices_dir = Path(prices_dir)
+
+    def _read_symbol_csv(self, symbol: str) -> pd.DataFrame:
+        candidates = [
+            self.prices_dir / f"{symbol}.csv",
+            self.prices_dir / f"{symbol.lower()}.csv",
+        ]
+        target = next((p for p in candidates if p.is_file()), None)
+        if target is None:
+            raise ValueError(
+                f"Missing local CSV price history for '{symbol}' in {self.prices_dir} "
+                f"(expected '{symbol}.csv')."
+            )
+        raw_df = pd.read_csv(target)
+        return _normalize_ohlcv_df(raw_df, symbol)
+
+    def load(self, tickers: list[str]) -> MarketDataset:
+        if not tickers:
+            raise ValueError("Must supply at least one ticker to load CSV market data.")
+        if not self.prices_dir.is_dir():
+            raise ValueError(f"Market prices directory does not exist: {self.prices_dir}")
+
+        normalized = [t.strip().upper() for t in tickers]
+        series_map: dict[str, pd.Series] = {}
+        meta_out: dict[str, StockMetadata] = {}
+        for sym in normalized:
+            df = self._read_symbol_csv(sym)
+            series_map[sym] = df["close"].astype(float)
+            meta_out[sym] = _build_metadata(sym, df)
+
+        idx_df = self._read_symbol_csv("VNINDEX")
+        benchmark_raw = idx_df["close"].astype(float)
+        return _align_panel_to_dataset(series_map, benchmark_raw, meta_out, source="csv")
 
 
 def get_data_provider(
-    source: Literal["offline", "vnstock"],
-) -> OfflineVNDataProvider | VnstockDataProvider:
+    source: Literal["offline", "vnstock", "csv"],
+    prices_dir: str | Path | None = None,
+) -> OfflineVNDataProvider | VnstockDataProvider | LocalCSVMarketDataProvider:
     """Factory returning the configured market data provider."""
     if source == "offline":
         return OfflineVNDataProvider()
     if source == "vnstock":
         return VnstockDataProvider()
+    if source == "csv":
+        if prices_dir is None:
+            raise ValueError("prices_dir is required when data_source='csv'.")
+        return LocalCSVMarketDataProvider(prices_dir)
     raise ValueError(f"Unsupported data_source: {source!r}")
 
 

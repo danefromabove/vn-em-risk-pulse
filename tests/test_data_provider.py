@@ -5,6 +5,7 @@ import pytest
 
 from vn_em_risk_pulse.data_provider import (
     VN30_UNIVERSE,
+    LocalCSVMarketDataProvider,
     OfflineVNDataProvider,
     VnstockDataProvider,
     get_data_provider,
@@ -128,3 +129,89 @@ def test_vnstock_provider_parses_mocked_prices_and_computes_live_adv(
     assert len(ds.prices) == 30
     assert ds.metadata["FPT"].adv_vnd == VN30_UNIVERSE["FPT"].adv_vnd
     assert ds.metadata["DGC"].adv_vnd > 140_000_000_000.0
+
+
+def test_vnstock_v5_v6_market_api_adapter(monkeypatch: pytest.MonkeyPatch) -> None:
+    import sys
+    import types
+    import pandas as pd
+
+    dates = pd.bdate_range(end="2026-12-15", periods=30)
+
+    class _FakeEquity:
+        def __init__(self, symbol: str) -> None:
+            self.symbol = symbol
+
+        def ohlcv(self, start: str, end: str, interval: str = "1D") -> pd.DataFrame:  # noqa: ARG002
+            if self.symbol == "DGC":
+                return pd.DataFrame(
+                    {
+                        "date": dates,
+                        "close": [100.0 + 0.2 * i for i in range(30)],
+                        "volume": [1_500_000.0] * 30,
+                    }
+                )
+            return pd.DataFrame(
+                {
+                    "date": dates,
+                    "close": [98.0 + 0.1 * i for i in range(30)],
+                    "volume": [5_000_000.0] * 30,
+                }
+            )
+
+    class _FakeIndex:
+        def ohlcv(self, start: str, end: str, interval: str = "1D") -> pd.DataFrame:  # noqa: ARG002
+            return pd.DataFrame({"date": dates, "close": [1260.0 + i for i in range(30)]})
+
+    class _FakeMarket:
+        def equity(self, symbol: str) -> _FakeEquity:
+            return _FakeEquity(symbol)
+
+        def index(self, symbol: str) -> _FakeIndex:  # noqa: ARG002
+            return _FakeIndex()
+
+    fake_mod = types.ModuleType("vnstock")
+    fake_mod.Market = _FakeMarket  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "vnstock", fake_mod)
+
+    ds = VnstockDataProvider().load(["FPT", "DGC"], start="2026-10-01", end="2026-12-15")
+    assert ds.source == "vnstock"
+    assert list(ds.prices.columns) == ["FPT", "DGC"]
+    assert len(ds.prices) == 30
+    assert ds.metadata["FPT"].adv_vnd == VN30_UNIVERSE["FPT"].adv_vnd
+    assert ds.metadata["DGC"].adv_vnd > 140_000_000_000.0
+
+
+def test_local_csv_market_data_provider(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import pandas as pd
+
+    dates = pd.bdate_range(end="2026-12-15", periods=30)
+    pd.DataFrame({"date": dates, "close": [1250.0 + i for i in range(30)]}).to_csv(
+        tmp_path / "VNINDEX.csv", index=False
+    )
+    pd.DataFrame(
+        {
+            "date": dates,
+            "close": [98.0 + 0.1 * i for i in range(30)],
+            "volume": [4_000_000.0] * 30,
+        }
+    ).to_csv(tmp_path / "FPT.csv", index=False)
+    pd.DataFrame(
+        {
+            "date": dates,
+            "close": [100.0 + 0.2 * i for i in range(30)],
+            "volume": [1_500_000.0] * 30,
+        }
+    ).to_csv(tmp_path / "DGC.csv", index=False)
+
+    provider = get_data_provider("csv", prices_dir=tmp_path)
+    assert isinstance(provider, LocalCSVMarketDataProvider)
+    ds = provider.load(["FPT", "DGC"])
+    assert ds.source == "csv"
+    assert list(ds.prices.columns) == ["FPT", "DGC"]
+    assert len(ds.prices) == 30
+    assert ds.metadata["FPT"].adv_vnd == VN30_UNIVERSE["FPT"].adv_vnd
+    assert ds.metadata["DGC"].adv_vnd > 140_000_000_000.0
+
+    with pytest.raises(ValueError, match="MISSING"):
+        provider.load(["FPT", "MISSING"])

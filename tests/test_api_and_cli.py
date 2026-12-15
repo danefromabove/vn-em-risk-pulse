@@ -206,3 +206,27 @@ def test_cli_import_csv_and_compare_commands(tmp_path: Path) -> None:
         assert (comp_out / fn).is_file()
     comp_json = json.loads((comp_out / "comparison.json").read_text(encoding="utf-8"))
     assert comp_json["candidate"]["liquidity"]["ftse_investable_weight_pct"] == 100.0
+
+
+def test_cli_build_showcase_generates_static_site(tmp_path: Path) -> None:
+    site_dir = tmp_path / "site"
+    rc = cli_main(["build-showcase", "--out-dir", str(site_dir)])
+    assert rc == 0
+
+    index_html = site_dir / "index.html"
+    assert index_html.is_file()
+    assert "<!DOCTYPE html>" in index_html.read_text(encoding="utf-8")
+
+    expected_html = (
+        site_dir / "demo" / "core-audit.html",
+        site_dir / "demo" / "retail-audit.html",
+        site_dir / "demo" / "ftse-comparison.html",
+    )
+    for html_file in expected_html:
+        assert html_file.is_file()
+        assert "<!DOCTYPE html>" in html_file.read_text(encoding="utf-8")
+
+    for json_file in (site_dir / "demo" / "core-audit.json", site_dir / "demo" / "ftse-comparison.json"):
+        assert json_file.is_file()
+        parsed = json.loads(json_file.read_text(encoding="utf-8"))
+        json.dumps(parsed, allow_nan=False)

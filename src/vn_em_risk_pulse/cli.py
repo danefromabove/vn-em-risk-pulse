@@ -18,6 +18,7 @@ from vn_em_risk_pulse.reporter import (
     render_html_report,
     render_markdown_report,
 )
+from vn_em_risk_pulse.showcase import build_showcase_site
 
 
 def _write_report_bundle(report: AuditReport, out_dir: Path) -> None:
@@ -64,20 +65,22 @@ def _build_parser() -> argparse.ArgumentParser:
     p_sample.add_argument("--num-trials", type=int, default=None, help="Optional override for backtest trial count.")
     p_sample.add_argument(
         "--source",
-        choices=["offline", "vnstock"],
+        choices=["offline", "vnstock", "csv"],
         default=None,
-        help="Override market data provider (offline deterministic or live vnstock).",
+        help="Override market data provider (offline deterministic, local csv, or live vnstock).",
     )
+    p_sample.add_argument("--prices-dir", type=Path, default=None, help="Directory of local <TICKER>.csv OHLCV files.")
 
     p_audit = sub.add_parser("audit", help="Run audit on a custom PortfolioInput JSON or CSV file.")
     p_audit.add_argument("--portfolio", type=Path, required=True, help="Path to PortfolioInput JSON or CSV file.")
     p_audit.add_argument("--out-dir", type=Path, default=Path("out/custom-audit"))
     p_audit.add_argument(
         "--source",
-        choices=["offline", "vnstock"],
+        choices=["offline", "vnstock", "csv"],
         default=None,
         help="Override market data provider specified in the portfolio JSON.",
     )
+    p_audit.add_argument("--prices-dir", type=Path, default=None, help="Directory of local <TICKER>.csv OHLCV files.")
 
     p_csv = sub.add_parser("import-csv", help="Import client holdings CSV (`ticker,value_vnd` or `weight`) and audit.")
     p_csv.add_argument("--csv", type=Path, required=True, help="Path to client CSV holdings file.")
@@ -86,7 +89,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_csv.add_argument("--num-trials", type=int, default=20, help="Backtest trial count for DSR check.")
     p_csv.add_argument("--tc-bps", type=float, default=40.0, help="Round-trip transaction cost in bps.")
     p_csv.add_argument("--turnover", type=float, default=2.0, help="Annual round-trip turnover.")
-    p_csv.add_argument("--source", choices=["offline", "vnstock"], default="offline")
+    p_csv.add_argument("--source", choices=["offline", "vnstock", "csv"], default="offline")
+    p_csv.add_argument("--prices-dir", type=Path, default=None, help="Directory of local <TICKER>.csv OHLCV files.")
     p_csv.add_argument("--out-dir", type=Path, default=Path("out/csv-audit"))
 
     p_cmp = sub.add_parser("compare", help="Compare baseline portfolio vs candidate or auto FTSE rebalance.")
@@ -95,6 +99,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_cmp.add_argument("--auto-ftse", action="store_true", help="Generate diversified FTSE-ready candidate automatically.")
     p_cmp.add_argument("--max-weight", type=float, default=0.20, help="Single-name cap for auto FTSE rebalance.")
     p_cmp.add_argument("--out-dir", type=Path, default=Path("out/comparison"))
+
+    p_show = sub.add_parser("build-showcase", help="Generate static GitHub Pages showcase site in out-dir.")
+    p_show.add_argument("--out-dir", type=Path, default=Path("docs"))
 
     p_serve = sub.add_parser("serve", help="Start the FastAPI server and interactive dashboard.")
     p_serve.add_argument("--host", default="127.0.0.1")
@@ -116,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
             updates["num_trials"] = args.num_trials
         if args.source is not None:
             updates["data_source"] = args.source
+        if args.prices_dir is not None:
+            updates["prices_dir"] = str(args.prices_dir)
         if updates:
             portfolio = portfolio.model_copy(update=updates)
         return _execute_audit(portfolio, args.out_dir)
@@ -125,7 +134,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: portfolio file not found: {args.portfolio}", file=sys.stderr)
             return 2
         try:
-            portfolio = load_portfolio_file(args.portfolio, data_source=args.source)
+            portfolio = load_portfolio_file(
+                args.portfolio,
+                data_source=args.source,
+                prices_dir=str(args.prices_dir) if args.prices_dir is not None else None,
+            )
         except Exception as exc:
             print(f"Audit failed: {exc}", file=sys.stderr)
             return 1
@@ -144,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
                 tc_bps_round_trip=args.tc_bps,
                 annualized_turnover=args.turnover,
                 data_source=args.source,
+                prices_dir=str(args.prices_dir) if args.prices_dir is not None else None,
             )
         except Exception as exc:
             print(f"CSV import failed: {exc}", file=sys.stderr)
@@ -173,6 +187,11 @@ def main(argv: list[str] | None = None) -> int:
             f"FTSE={comp.baseline.liquidity.ftse_investable_weight_pct:.0f}%->{comp.candidate.liquidity.ftse_investable_weight_pct:.0f}%, "
             f"Bundle written to {args.out_dir}"
         )
+        return 0
+
+    if args.command == "build-showcase":
+        build_showcase_site(args.out_dir)
+        print(f"[vn-risk-pulse] Static showcase site written to {args.out_dir}")
         return 0
 
     if args.command == "serve":

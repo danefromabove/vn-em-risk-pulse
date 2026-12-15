@@ -74,7 +74,11 @@ class PortfolioInput(BaseModel):
     tc_bps_round_trip: float = Field(default=40.0, ge=0.0, le=1_000.0, description="Round-trip TC in bps.")
     adv_participation_cap: float = Field(default=0.10, gt=0.0, le=1.0, description="Max daily ADV share.")
     annualized_turnover: float = Field(default=2.0, ge=0.0, le=100.0, description="Annual round-trip turnover.")
-    data_source: Literal["offline", "vnstock"] = Field(default="offline")
+    data_source: Literal["offline", "vnstock", "csv"] = Field(default="offline")
+    prices_dir: str | None = Field(
+        default=None,
+        description="Directory containing <TICKER>.csv and VNINDEX.csv when data_source='csv'.",
+    )
 
     @field_validator("name", "benchmark")
     @classmethod
