@@ -186,22 +186,22 @@ VN30_UNIVERSE: dict[str, StockMetadata] = {
 
 # (start_price_vnd, annual_alpha_drift, beta_to_vnindex, annual_idio_vol)
 _SIM_PARAMS: dict[str, tuple[float, float, float, float]] = {
-    "FPT": (98_000.0, 0.14, 0.90, 0.18),
+    "FPT": (98_000.0, 0.16, 0.90, 0.18),
     "VCB": (86_000.0, 0.08, 0.85, 0.14),
     "BID": (45_000.0, 0.07, 0.95, 0.17),
-    "CTG": (33_000.0, 0.08, 1.05, 0.19),
-    "TCB": (23_500.0, 0.09, 1.12, 0.21),
-    "MBB": (24_000.0, 0.09, 1.08, 0.20),
-    "ACB": (25_000.0, 0.08, 0.92, 0.16),
-    "HPG": (27_500.0, 0.10, 1.22, 0.23),
-    "VNM": (68_000.0, 0.04, 0.62, 0.14),
-    "MWG": (56_000.0, 0.09, 1.15, 0.25),
-    "MSN": (74_000.0, 0.06, 1.05, 0.24),
-    "VIC": (43_000.0, 0.02, 1.18, 0.30),
-    "VHM": (41_000.0, 0.03, 1.25, 0.29),
-    "GAS": (71_000.0, 0.04, 0.68, 0.16),
-    "SSI": (32_500.0, 0.10, 1.42, 0.28),
-    "VND": (16_500.0, 0.04, 1.48, 0.34),
+    "CTG": (33_000.0, 0.09, 1.05, 0.19),
+    "TCB": (23_500.0, 0.08, 1.12, 0.21),
+    "MBB": (24_000.0, 0.08, 1.08, 0.20),
+    "ACB": (25_000.0, 0.07, 0.92, 0.16),
+    "HPG": (27_500.0, 0.10, 1.22, 0.22),
+    "VNM": (68_000.0, 0.03, 0.62, 0.14),
+    "MWG": (56_000.0, 0.10, 1.15, 0.24),
+    "MSN": (74_000.0, 0.04, 1.05, 0.24),
+    "VIC": (43_000.0, -0.04, 1.18, 0.30),
+    "VHM": (41_000.0, -0.05, 1.25, 0.29),
+    "GAS": (71_000.0, 0.02, 0.68, 0.16),
+    "SSI": (32_500.0, 0.09, 1.40, 0.26),
+    "VND": (16_500.0, -0.06, 1.48, 0.34),
 }
 
 
@@ -254,12 +254,14 @@ class OfflineVNDataProvider:
         # 1. Shared VNINDEX market factor (invariant across ticker ordering/subsets)
         mkt_rng = np.random.default_rng([seed, 0])
         mkt_t = mkt_rng.standard_t(df=6, size=n_ret) * np.sqrt(4.0 / 6.0)
-        # Inject one realistic correction cluster around ~65% into the sample
+        mkt_t = mkt_t - float(np.mean(mkt_t))
+        # Inject one realistic correction cluster + partial rebound around ~65% into the sample
         if n_ret > 120:
             c_start = int(0.65 * n_ret)
-            mkt_t[c_start : min(n_ret, c_start + 12)] -= 0.75
-        mkt_vol = _garch_vol_envelope(n_ret, base_daily_vol=0.16 / np.sqrt(252.0), shocks=mkt_t)
-        mkt_rets = np.clip((0.10 / 252.0) + mkt_vol, -0.07, 0.07)
+            mkt_t[c_start : min(n_ret, c_start + 8)] -= 0.65
+            mkt_t[min(n_ret, c_start + 8) : min(n_ret, c_start + 18)] += 0.35
+        mkt_vol = _garch_vol_envelope(n_ret, base_daily_vol=0.15 / np.sqrt(252.0), shocks=mkt_t)
+        mkt_rets = np.clip((0.12 / 252.0) + mkt_vol, -0.07, 0.07)
 
         mkt_prices = np.empty(n_days, dtype=float)
         mkt_prices[0] = 1_250.0
@@ -273,6 +275,7 @@ class OfflineVNDataProvider:
             if sector not in sector_cache:
                 s_rng = np.random.default_rng([seed, 1, _stable_tag(sector)])
                 s_shocks = s_rng.standard_t(df=7, size=n_ret) * np.sqrt(5.0 / 7.0)
+                s_shocks = s_shocks - float(np.mean(s_shocks))
                 sector_cache[sector] = (0.09 / np.sqrt(252.0)) * s_shocks
 
         # 3. Per-ticker asset paths (invariant per ticker symbol)
@@ -285,6 +288,7 @@ class OfflineVNDataProvider:
 
             t_rng = np.random.default_rng([seed, 2, _stable_tag(sym)])
             t_shocks = t_rng.standard_t(df=5.5, size=n_ret) * np.sqrt(3.5 / 5.5)
+            t_shocks = t_shocks - float(np.mean(t_shocks))
             idio_vol = _garch_vol_envelope(n_ret, base_daily_vol=idio_ann / np.sqrt(252.0), shocks=t_shocks)
             sector_ret = 0.55 * sector_cache[meta.sector]
 
