@@ -8,21 +8,47 @@ import sys
 from pathlib import Path
 
 from vn_em_risk_pulse.auditor import run_portfolio_audit
+from vn_em_risk_pulse.comparator import compare_portfolios, suggest_ftse_rebalance
 from vn_em_risk_pulse.data_provider import sample_vn30_portfolio
-from vn_em_risk_pulse.models import AuditReport, PortfolioInput
-from vn_em_risk_pulse.reporter import render_html_report, render_markdown_report
+from vn_em_risk_pulse.io_utils import load_portfolio_file, load_portfolio_from_csv
+from vn_em_risk_pulse.models import AuditReport, ComparisonReport, PortfolioInput
+from vn_em_risk_pulse.reporter import (
+    render_comparison_html,
+    render_comparison_markdown,
+    render_html_report,
+    render_markdown_report,
+)
 
 
 def _write_report_bundle(report: AuditReport, out_dir: Path) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
-    json_path = out_dir / "audit.json"
-    md_path = out_dir / "audit.md"
-    html_path = out_dir / "audit.html"
-
     json_payload = json.dumps(report.model_dump(mode="json"), indent=2, allow_nan=False)
-    json_path.write_text(json_payload + "\n", encoding="utf-8")
-    md_path.write_text(render_markdown_report(report), encoding="utf-8")
-    html_path.write_text(render_html_report(report), encoding="utf-8")
+    (out_dir / "audit.json").write_text(json_payload + "\n", encoding="utf-8")
+    (out_dir / "audit.md").write_text(render_markdown_report(report), encoding="utf-8")
+    (out_dir / "audit.html").write_text(render_html_report(report), encoding="utf-8")
+
+
+def _write_comparison_bundle(comp: ComparisonReport, out_dir: Path) -> None:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_payload = json.dumps(comp.model_dump(mode="json"), indent=2, allow_nan=False)
+    (out_dir / "comparison.json").write_text(json_payload + "\n", encoding="utf-8")
+    (out_dir / "comparison.md").write_text(render_comparison_markdown(comp), encoding="utf-8")
+    (out_dir / "comparison.html").write_text(render_comparison_html(comp), encoding="utf-8")
+
+
+def _execute_audit(portfolio: PortfolioInput, out_dir: Path) -> int:
+    try:
+        report = run_portfolio_audit(portfolio)
+    except Exception as exc:
+        print(f"Audit failed: {exc}", file=sys.stderr)
+        return 1
+    _write_report_bundle(report, out_dir)
+    print(
+        f"[vn-risk-pulse] Audited '{portfolio.name}' -> Verdict={report.validation.gate_verdict}, "
+        f"Liquidity={report.liquidity.liquidity_grade}, DSR={report.validation.dsr:.3f}, "
+        f"Bundle written to {out_dir}"
+    )
+    return 0
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -43,8 +69,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Override market data provider (offline deterministic or live vnstock).",
     )
 
-    p_audit = sub.add_parser("audit", help="Run audit on a custom PortfolioInput JSON file.")
-    p_audit.add_argument("--portfolio", type=Path, required=True, help="Path to PortfolioInput JSON file.")
+    p_audit = sub.add_parser("audit", help="Run audit on a custom PortfolioInput JSON or CSV file.")
+    p_audit.add_argument("--portfolio", type=Path, required=True, help="Path to PortfolioInput JSON or CSV file.")
     p_audit.add_argument("--out-dir", type=Path, default=Path("out/custom-audit"))
     p_audit.add_argument(
         "--source",
@@ -52,6 +78,23 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Override market data provider specified in the portfolio JSON.",
     )
+
+    p_csv = sub.add_parser("import-csv", help="Import client holdings CSV (`ticker,value_vnd` or `weight`) and audit.")
+    p_csv.add_argument("--csv", type=Path, required=True, help="Path to client CSV holdings file.")
+    p_csv.add_argument("--name", default=None, help="Optional portfolio display name.")
+    p_csv.add_argument("--aum-vnd", type=float, default=None, help="Optional AUM override in VND.")
+    p_csv.add_argument("--num-trials", type=int, default=20, help="Backtest trial count for DSR check.")
+    p_csv.add_argument("--tc-bps", type=float, default=40.0, help="Round-trip transaction cost in bps.")
+    p_csv.add_argument("--turnover", type=float, default=2.0, help="Annual round-trip turnover.")
+    p_csv.add_argument("--source", choices=["offline", "vnstock"], default="offline")
+    p_csv.add_argument("--out-dir", type=Path, default=Path("out/csv-audit"))
+
+    p_cmp = sub.add_parser("compare", help="Compare baseline portfolio vs candidate or auto FTSE rebalance.")
+    p_cmp.add_argument("--baseline", type=Path, required=True, help="Baseline JSON or CSV portfolio.")
+    p_cmp.add_argument("--candidate", type=Path, default=None, help="Optional candidate JSON or CSV portfolio.")
+    p_cmp.add_argument("--auto-ftse", action="store_true", help="Generate diversified FTSE-ready candidate automatically.")
+    p_cmp.add_argument("--max-weight", type=float, default=0.20, help="Single-name cap for auto FTSE rebalance.")
+    p_cmp.add_argument("--out-dir", type=Path, default=Path("out/comparison"))
 
     p_serve = sub.add_parser("serve", help="Start the FastAPI server and interactive dashboard.")
     p_serve.add_argument("--host", default="127.0.0.1")
@@ -75,38 +118,59 @@ def main(argv: list[str] | None = None) -> int:
             updates["data_source"] = args.source
         if updates:
             portfolio = portfolio.model_copy(update=updates)
-
-        try:
-            report = run_portfolio_audit(portfolio)
-        except Exception as exc:
-            print(f"Audit failed: {exc}", file=sys.stderr)
-            return 1
-
-        _write_report_bundle(report, args.out_dir)
-        print(
-            f"[vn-risk-pulse] Audited '{portfolio.name}' -> Verdict={report.validation.gate_verdict}, "
-            f"Liquidity={report.liquidity.liquidity_grade}, DSR={report.validation.dsr:.3f}, "
-            f"Bundle written to {args.out_dir}"
-        )
-        return 0
+        return _execute_audit(portfolio, args.out_dir)
 
     if args.command == "audit":
         if not args.portfolio.exists():
             print(f"Error: portfolio file not found: {args.portfolio}", file=sys.stderr)
             return 2
         try:
-            portfolio = PortfolioInput.model_validate_json(args.portfolio.read_text(encoding="utf-8"))
-            if args.source is not None:
-                portfolio = portfolio.model_copy(update={"data_source": args.source})
-            report = run_portfolio_audit(portfolio)
+            portfolio = load_portfolio_file(args.portfolio, data_source=args.source)
         except Exception as exc:
             print(f"Audit failed: {exc}", file=sys.stderr)
             return 1
+        return _execute_audit(portfolio, args.out_dir)
 
-        _write_report_bundle(report, args.out_dir)
+    if args.command == "import-csv":
+        if not args.csv.exists():
+            print(f"Error: CSV file not found: {args.csv}", file=sys.stderr)
+            return 2
+        try:
+            portfolio = load_portfolio_from_csv(
+                args.csv,
+                name=args.name,
+                aum_vnd=args.aum_vnd,
+                num_trials=args.num_trials,
+                tc_bps_round_trip=args.tc_bps,
+                annualized_turnover=args.turnover,
+                data_source=args.source,
+            )
+        except Exception as exc:
+            print(f"CSV import failed: {exc}", file=sys.stderr)
+            return 1
+        return _execute_audit(portfolio, args.out_dir)
+
+    if args.command == "compare":
+        if not args.baseline.exists():
+            print(f"Error: baseline file not found: {args.baseline}", file=sys.stderr)
+            return 2
+        try:
+            baseline = load_portfolio_file(args.baseline)
+            if args.candidate is not None:
+                candidate = load_portfolio_file(args.candidate)
+            elif args.auto_ftse:
+                candidate = suggest_ftse_rebalance(baseline, max_single_weight=args.max_weight)
+            else:
+                raise ValueError("Provide --candidate <file> or pass --auto-ftse.")
+            comp = compare_portfolios(baseline, candidate)
+        except Exception as exc:
+            print(f"Comparison failed: {exc}", file=sys.stderr)
+            return 1
+
+        _write_comparison_bundle(comp, args.out_dir)
         print(
-            f"[vn-risk-pulse] Audited '{portfolio.name}' -> Verdict={report.validation.gate_verdict}, "
-            f"Liquidity={report.liquidity.liquidity_grade}, DSR={report.validation.dsr:.3f}, "
+            f"[vn-risk-pulse] Compared '{baseline.name}' vs '{candidate.name}' -> "
+            f"FTSE={comp.baseline.liquidity.ftse_investable_weight_pct:.0f}%->{comp.candidate.liquidity.ftse_investable_weight_pct:.0f}%, "
             f"Bundle written to {args.out_dir}"
         )
         return 0

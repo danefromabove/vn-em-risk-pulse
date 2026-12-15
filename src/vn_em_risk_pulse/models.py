@@ -229,3 +229,39 @@ class AuditReport(_FiniteModel):
     time_series: list[TimeSeriesPoint]
     actionable_recommendations: list[str]
     warnings: list[str]
+
+
+class CompareRequest(BaseModel):
+    """Input payload for comparing a baseline portfolio against an optional or auto-rebalanced candidate."""
+
+    baseline: PortfolioInput
+    candidate: PortfolioInput | None = None
+    auto_ftse_rebalance: bool = True
+    max_single_weight: float = Field(default=0.20, gt=0.05, le=1.0)
+    min_effective_n: float = Field(default=5.0, ge=1.0, le=16.0)
+    max_turnover: float = Field(default=1.5, ge=0.0, le=100.0)
+
+
+class ComparisonDelta(_FiniteModel):
+    """Headline quantitative deltas (candidate minus baseline)."""
+
+    delta_annualized_return: float
+    delta_annualized_vol: float
+    delta_net_sharpe: float
+    delta_max_drawdown: float
+    delta_ftse_investable_weight_pct: float
+    delta_weighted_dtl_stress_days: float
+    delta_annual_cost_drag_bps: float
+    delta_bond_crunch_loss_vnd: float
+    delta_effective_n: float
+    delta_dsr: float
+
+
+class ComparisonReport(_FiniteModel):
+    """Side-by-side audit comparison of baseline and candidate portfolios."""
+
+    generated_at: str
+    baseline: AuditReport
+    candidate: AuditReport
+    deltas: ComparisonDelta
+    summary_highlights: list[str]

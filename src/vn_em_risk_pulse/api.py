@@ -9,9 +9,10 @@ from fastapi.responses import HTMLResponse
 
 from vn_em_risk_pulse import __version__
 from vn_em_risk_pulse.auditor import run_portfolio_audit
+from vn_em_risk_pulse.comparator import compare_portfolios, suggest_ftse_rebalance
 from vn_em_risk_pulse.data_provider import VN30_UNIVERSE, StockMetadata, sample_vn30_portfolio
-from vn_em_risk_pulse.models import AuditReport, PortfolioInput
-from vn_em_risk_pulse.reporter import render_html_report
+from vn_em_risk_pulse.models import AuditReport, CompareRequest, ComparisonReport, PortfolioInput
+from vn_em_risk_pulse.reporter import render_comparison_html, render_html_report
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -19,6 +20,26 @@ STATIC_DIR = Path(__file__).resolve().parent / "static"
 def _audit_or_http_error(portfolio: PortfolioInput) -> AuditReport:
     try:
         return run_portfolio_audit(portfolio)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+def _compare_or_http_error(req: CompareRequest) -> ComparisonReport:
+    try:
+        if req.candidate is not None:
+            candidate = req.candidate
+        elif req.auto_ftse_rebalance:
+            candidate = suggest_ftse_rebalance(
+                req.baseline,
+                max_single_weight=req.max_single_weight,
+                min_effective_n=req.min_effective_n,
+                max_turnover=req.max_turnover,
+            )
+        else:
+            raise ValueError("Must provide a candidate portfolio or enable auto_ftse_rebalance.")
+        return compare_portfolios(req.baseline, candidate)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -60,6 +81,18 @@ def create_app() -> FastAPI:
         return HTMLResponse(
             content=render_html_report(report),
             headers={"Content-Disposition": 'inline; filename="vn-em-risk-pulse-audit.html"'},
+        )
+
+    @application.post("/api/compare", response_model=ComparisonReport)
+    def compare_portfolio_endpoint(req: CompareRequest) -> ComparisonReport:
+        return _compare_or_http_error(req)
+
+    @application.post("/api/compare/html", response_class=HTMLResponse)
+    def compare_html_report(req: CompareRequest) -> HTMLResponse:
+        comp = _compare_or_http_error(req)
+        return HTMLResponse(
+            content=render_comparison_html(comp),
+            headers={"Content-Disposition": 'inline; filename="vn-em-risk-pulse-comparison.html"'},
         )
 
     return application

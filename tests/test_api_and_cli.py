@@ -129,3 +129,80 @@ def test_cli_source_override_and_example_portfolios(tmp_path: Path, monkeypatch)
         ["sample-case", "--source", "vnstock", "--out-dir", str(tmp_path / "live_missing")]
     )
     assert rc_live_missing == 1
+
+
+def test_api_compare_and_compare_html_endpoints() -> None:
+    retail_payload = json.loads(
+        (Path(__file__).resolve().parents[1] / "examples" / "retail_concentrated_portfolio.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    comp_resp = client.post(
+        "/api/compare",
+        json={"baseline": retail_payload, "auto_ftse_rebalance": True},
+    )
+    assert comp_resp.status_code == 200
+    body = comp_resp.json()
+    json.dumps(body, allow_nan=False)
+    assert body["baseline"]["liquidity"]["ftse_investable_weight_pct"] == 60.0
+    assert body["candidate"]["liquidity"]["ftse_investable_weight_pct"] == 100.0
+    assert body["deltas"]["delta_ftse_investable_weight_pct"] == 40.0
+
+    xss_baseline = {**retail_payload, "name": "Retail <script>alert(1)</script>"}
+    html_resp = client.post(
+        "/api/compare/html",
+        json={"baseline": xss_baseline, "auto_ftse_rebalance": True},
+    )
+    assert html_resp.status_code == 200
+    assert "<!DOCTYPE html>" in html_resp.text
+    assert "<script>alert(1)</script>" not in html_resp.text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html_resp.text
+
+
+def test_cli_import_csv_and_compare_commands(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[1]
+    csv_path = root / "examples" / "client_holdings_sample.csv"
+    csv_out = tmp_path / "csv_out"
+    assert (
+        cli_main(
+            [
+                "import-csv",
+                "--csv",
+                str(csv_path),
+                "--name",
+                "CSV Client Mandate",
+                "--num-trials",
+                "250",
+                "--turnover",
+                "6.0",
+                "--out-dir",
+                str(csv_out),
+            ]
+        )
+        == 0
+    )
+    for fn in ("audit.json", "audit.md", "audit.html"):
+        assert (csv_out / fn).is_file()
+    parsed = json.loads((csv_out / "audit.json").read_text(encoding="utf-8"))
+    assert parsed["portfolio"]["name"] == "CSV Client Mandate"
+    assert parsed["portfolio"]["aum_vnd"] == 50_000_000_000.0
+
+    # Compare CLI auto-ftse on retail example
+    comp_out = tmp_path / "comp_out"
+    assert (
+        cli_main(
+            [
+                "compare",
+                "--baseline",
+                str(root / "examples" / "retail_concentrated_portfolio.json"),
+                "--auto-ftse",
+                "--out-dir",
+                str(comp_out),
+            ]
+        )
+        == 0
+    )
+    for fn in ("comparison.json", "comparison.md", "comparison.html"):
+        assert (comp_out / fn).is_file()
+    comp_json = json.loads((comp_out / "comparison.json").read_text(encoding="utf-8"))
+    assert comp_json["candidate"]["liquidity"]["ftse_investable_weight_pct"] == 100.0

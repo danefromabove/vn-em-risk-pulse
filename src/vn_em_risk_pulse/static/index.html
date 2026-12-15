@@ -19,8 +19,9 @@
   .pill.pass { background: rgba(16,185,129,.16); color: #34d399; border-color: rgba(16,185,129,.4); }
   .pill.warn { background: rgba(245,158,11,.16); color: #fbbf24; border-color: rgba(245,158,11,.4); }
   .pill.fail { background: rgba(239,68,68,.16); color: #f87171; border-color: rgba(239,68,68,.4); }
-  .layout { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 20px 28px; max-width: 1480px; margin: 0 auto; }
-  @media (max-width: 1024px) { .layout { grid-template-columns: 1fr; } }
+  .layout { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 20px; padding: 20px 28px; max-width: 1480px; margin: 0 auto; }
+  .layout > aside, .layout > main { min-width: 0; }
+  @media (max-width: 1024px) { .layout { grid-template-columns: minmax(0, 1fr); } }
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; }
   .card h2 { margin: 0 0 12px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
   label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
@@ -32,10 +33,11 @@
   button.primary { background: linear-gradient(135deg, #0284c7, #4f46e5); border-color: transparent; color: #fff; }
   button.primary:hover { filter: brightness(1.1); }
   button.small { padding: 4px 8px; font-size: 11px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 1180px) { .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); } }
   .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
   .kpi .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-  .kpi .v { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .v { font-size: 18px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
   .kpi .s { font-size: 11px; color: var(--muted); margin-top: 2px; }
   table { width: 100%; border-collapse: collapse; font-size: 12px; }
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
@@ -129,6 +131,7 @@
         <button id="btn-run" type="button" class="primary">Run Quant Audit</button>
       </div>
       <div class="btn-row">
+        <button id="btn-compare" type="button">Auto FTSE Compare</button>
         <button id="btn-export-html" type="button">Download HTML Pack</button>
         <button id="btn-export-json" type="button">Download JSON</button>
       </div>
@@ -143,6 +146,18 @@
     <div class="card">
       <h2>Cumulative Return vs VNINDEX &amp; Drawdown Path</h2>
       <div class="chart-wrap" id="chart-container"></div>
+    </div>
+
+    <div class="card" id="compare-card" style="display:none;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:12px;flex-wrap:wrap;">
+        <h2 style="margin:0;">Before vs. After FTSE EM Rebalance Comparison</h2>
+        <button id="btn-compare-html" type="button" class="small">Download Compare HTML</button>
+      </div>
+      <p id="compare-meta" style="margin:0 0 10px;font-size:12px;color:var(--muted);"></p>
+      <table>
+        <thead><tr><th>Metric</th><th class="num">Baseline</th><th class="num">FTSE Rebalanced</th><th class="num">Delta</th></tr></thead>
+        <tbody id="compare-tbody"></tbody>
+      </table>
     </div>
 
     <div class="card">
@@ -538,6 +553,68 @@
     }
   }
 
+  async function runCompare() {
+    showError("");
+    const payload = buildPayload();
+    try {
+      const res = await fetch("/api/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baseline: payload, auto_ftse_rebalance: true }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ detail: res.statusText }));
+        throw new Error(err.detail || "Compare request failed.");
+      }
+      const comp = await res.json();
+      const b = comp.baseline, c = comp.candidate, d = comp.deltas;
+      el("compare-meta").textContent = `Baseline (${b.portfolio.name}) -> Candidate (${c.portfolio.name})`;
+      const rows = [
+        ["FTSE EM Ready", `${b.liquidity.ftse_investable_weight_pct.toFixed(1)}%`, `${c.liquidity.ftse_investable_weight_pct.toFixed(1)}%`, `${d.delta_ftse_investable_weight_pct >= 0 ? "+" : ""}${d.delta_ftse_investable_weight_pct.toFixed(1)}%`],
+        ["Net Sharpe @ base TC", b.validation.net_sharpe_at_base_tc.toFixed(2), c.validation.net_sharpe_at_base_tc.toFixed(2), `${d.delta_net_sharpe >= 0 ? "+" : ""}${d.delta_net_sharpe.toFixed(2)}`],
+        ["Est. Cost Drag (bps)", `${b.liquidity.estimated_annual_cost_drag_bps.toFixed(1)}`, `${c.liquidity.estimated_annual_cost_drag_bps.toFixed(1)}`, `${d.delta_annual_cost_drag_bps >= 0 ? "+" : ""}${d.delta_annual_cost_drag_bps.toFixed(1)}`],
+        ["Effective N", b.risk.effective_n.toFixed(2), c.risk.effective_n.toFixed(2), `${d.delta_effective_n >= 0 ? "+" : ""}${d.delta_effective_n.toFixed(2)}`],
+        ["2022 Bond Crunch Loss", fmtBn(-d.delta_bond_crunch_loss_vnd >= 0 ? (b.stress_tests.find((s) => s.scenario_id === "2022_bond_margin_crunch")?.estimated_loss_vnd || 0) : (b.stress_tests.find((s) => s.scenario_id === "2022_bond_margin_crunch")?.estimated_loss_vnd || 0)), fmtBn(c.stress_tests.find((s) => s.scenario_id === "2022_bond_margin_crunch")?.estimated_loss_vnd || 0), `${d.delta_bond_crunch_loss_vnd >= 0 ? "+" : ""}${fmtBn(d.delta_bond_crunch_loss_vnd)}`],
+      ];
+      const tbody = el("compare-tbody");
+      tbody.innerHTML = "";
+      rows.forEach(([m, bv, cv, dv]) => {
+        const tr = document.createElement("tr");
+        [[m, ""], [bv, "num"], [cv, "num"], [dv, "num"]].forEach(([txt, cls]) => {
+          const td = document.createElement("td");
+          td.textContent = txt;
+          if (cls) td.className = cls;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      el("compare-card").style.display = "block";
+    } catch (e) {
+      showError(e.message || String(e));
+    }
+  }
+
+  async function downloadCompareHtml() {
+    showError("");
+    try {
+      const res = await fetch("/api/compare/html", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baseline: buildPayload(), auto_ftse_rebalance: true }),
+      });
+      if (!res.ok) throw new Error("Failed to generate comparison HTML.");
+      const blob = new Blob([await res.text()], { type: "text/html" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "vn-em-risk-pulse-comparison.html";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      showError(e.message || String(e));
+    }
+  }
+
   function exportJson() {
     if (!lastReport) return;
     const blob = new Blob([JSON.stringify(lastReport, null, 2)], { type: "application/json" });
@@ -567,7 +644,11 @@
 
     el("preset-select").addEventListener("change", (ev) => {
       const chosen = presets[ev.target.value];
-      if (chosen) { loadConfigIntoForm(chosen); runAudit(); }
+      if (chosen) {
+        el("compare-card").style.display = "none";
+        loadConfigIntoForm(chosen);
+        runAudit();
+      }
     });
     el("btn-add-ticker").addEventListener("click", () => {
       const sym = sel.value;
@@ -577,6 +658,8 @@
     });
     el("btn-normalize").addEventListener("click", normalizeHoldings);
     el("btn-run").addEventListener("click", runAudit);
+    el("btn-compare").addEventListener("click", runCompare);
+    el("btn-compare-html").addEventListener("click", downloadCompareHtml);
     el("btn-export-html").addEventListener("click", exportHtml);
     el("btn-export-json").addEventListener("click", exportJson);
 

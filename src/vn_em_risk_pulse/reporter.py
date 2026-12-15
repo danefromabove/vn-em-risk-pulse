@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import html
 
-from vn_em_risk_pulse.models import AuditReport
+from vn_em_risk_pulse.models import AuditReport, ComparisonReport
 
 
 def _esc(value: object) -> str:
@@ -239,6 +239,153 @@ def render_html_report(report: AuditReport) -> str:
   </div>
 
   <div class="footer">Generated at {_esc(report.generated_at)} &middot; Diagnostic analytics software for institutional quantitative risk evaluation only; does not constitute licensed investment advice or execution brokerage.</div>
+</div>
+</body>
+</html>
+"""
+
+
+def _comparison_rows(comp: ComparisonReport) -> list[tuple[str, str, str, str]]:
+    b, c, d = comp.baseline, comp.candidate, comp.deltas
+    b_crunch = next((s for s in b.stress_tests if s.scenario_id == "2022_bond_margin_crunch"), None)
+    c_crunch = next((s for s in c.stress_tests if s.scenario_id == "2022_bond_margin_crunch"), None)
+    b_loss = b_crunch.estimated_loss_vnd if b_crunch else 0.0
+    c_loss = c_crunch.estimated_loss_vnd if c_crunch else 0.0
+    return [
+        (
+            "FTSE EM Investable Weight",
+            f"{b.liquidity.ftse_investable_weight_pct:.1f}%",
+            f"{c.liquidity.ftse_investable_weight_pct:.1f}%",
+            f"{d.delta_ftse_investable_weight_pct:+.1f}%",
+        ),
+        (
+            "Liquidity Grade / Stress DTL",
+            f"Grade {b.liquidity.liquidity_grade} ({b.liquidity.weighted_dtl_stress:.2f}d)",
+            f"Grade {c.liquidity.liquidity_grade} ({c.liquidity.weighted_dtl_stress:.2f}d)",
+            f"{d.delta_weighted_dtl_stress_days:+.2f}d",
+        ),
+        (
+            "Net Annual Return / Sharpe",
+            f"{b.validation.net_annual_return_at_base_tc:.2%} ({b.validation.net_sharpe_at_base_tc:.2f})",
+            f"{c.validation.net_annual_return_at_base_tc:.2%} ({c.validation.net_sharpe_at_base_tc:.2f})",
+            f"{d.delta_net_sharpe:+.2f} SR",
+        ),
+        (
+            "Annualized Vol / Max Drawdown",
+            f"{b.risk.annualized_vol:.2%} / {b.risk.max_drawdown:.2%}",
+            f"{c.risk.annualized_vol:.2%} / {c.risk.max_drawdown:.2%}",
+            f"{d.delta_max_drawdown:+.2%} DD",
+        ),
+        (
+            "Est. Annual Cost Drag (incl. Impact)",
+            f"{b.liquidity.estimated_annual_cost_drag_bps:.1f} bps",
+            f"{c.liquidity.estimated_annual_cost_drag_bps:.1f} bps",
+            f"{d.delta_annual_cost_drag_bps:+.1f} bps",
+        ),
+        (
+            "2022 Bond & Margin Crunch Loss",
+            _fmt_bn(b_loss),
+            _fmt_bn(c_loss),
+            f"{d.delta_bond_crunch_loss_vnd / 1e9:+.2f}B VND",
+        ),
+        (
+            "Effective N / Holdings Count",
+            f"{b.risk.effective_n:.2f} ({len(b.portfolio.holdings)} stocks)",
+            f"{c.risk.effective_n:.2f} ({len(c.portfolio.holdings)} stocks)",
+            f"{d.delta_effective_n:+.2f}",
+        ),
+        (
+            "Deflated Sharpe Ratio (DSR)",
+            f"{b.validation.dsr:.3f} ({b.validation.num_trials} trials)",
+            f"{c.validation.dsr:.3f} ({c.validation.num_trials} trials)",
+            f"{d.delta_dsr:+.3f}",
+        ),
+    ]
+
+
+def render_comparison_markdown(comp: ComparisonReport) -> str:
+    """Render Before-vs-After portfolio audit comparison in Markdown."""
+    rows = _comparison_rows(comp)
+    lines = [
+        f"# VN EM Risk Pulse — Before vs. After Comparison",
+        "",
+        f"- **Baseline:** `{comp.baseline.portfolio.name}` ({_fmt_bn(comp.baseline.portfolio.aum_vnd)})",
+        f"- **Candidate:** `{comp.candidate.portfolio.name}` ({_fmt_bn(comp.candidate.portfolio.aum_vnd)})",
+        f"- **Generated:** `{comp.generated_at}`",
+        "",
+        "## 1. Before vs. After Executive Delta",
+        "",
+        "| Metric | Baseline | Candidate | Delta |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for metric, base_v, cand_v, delta_v in rows:
+        lines.append(f"| {metric} | {base_v} | {cand_v} | {delta_v} |")
+
+    lines.extend(["", "## 2. Candidate Holdings Allocation", "", "| Ticker | Sector | Weight | FTSE Ready |", "| --- | --- | ---: | :---: |"])
+    for pos in comp.candidate.liquidity.positions:
+        lines.append(f"| {pos.ticker} | {pos.sector} | {pos.weight:.2%} | {'YES' if pos.ftse_em_ready else 'NO'} |")
+
+    lines.extend(["", "## 3. Quantified Summary Highlights"])
+    for h in comp.summary_highlights:
+        lines.append(f"- {h}")
+
+    lines.extend(["", "---", "*Disclaimer: Quantitative software diagnostics only; not licensed investment advice.*"])
+    return "\n".join(lines) + "\n"
+
+
+def render_comparison_html(comp: ComparisonReport) -> str:
+    """Render an XSS-safe standalone HTML5 Before-vs-After comparison report."""
+    b_name = _esc(comp.baseline.portfolio.name)
+    c_name = _esc(comp.candidate.portfolio.name)
+    rows_html = "\n".join(
+        f"<tr><td><strong>{_esc(m)}</strong></td><td class='num'>{_esc(bv)}</td>"
+        f"<td class='num'>{_esc(cv)}</td><td class='num'>{_esc(dv)}</td></tr>"
+        for m, bv, cv, dv in _comparison_rows(comp)
+    )
+    alloc_html = "\n".join(
+        f"<tr><td><strong>{_esc(p.ticker)}</strong></td><td>{_esc(p.sector)}</td>"
+        f"<td class='num'>{p.weight:.2%}</td><td class='num'>{_esc(_fmt_bn(p.adv_vnd))}</td>"
+        f"<td>{'READY' if p.ftse_em_ready else 'BLOCKED'}</td></tr>"
+        for p in comp.candidate.liquidity.positions
+    )
+    hl_html = "<ul>" + "".join(f"<li>{_esc(h)}</li>" for h in comp.summary_highlights) + "</ul>"
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VN EM Risk Pulse Comparison — {b_name}</title>
+<style>
+  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b1120; color: #e5e7eb; margin: 0; padding: 32px; line-height: 1.5; }}
+  .wrap {{ max-width: 1080px; margin: 0 auto; }}
+  h1 {{ margin: 0 0 8px 0; font-size: 22px; color: #f9fafb; }}
+  h2 {{ margin: 26px 0 10px 0; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: #38bdf8; }}
+  .meta {{ color: #9ca3af; font-size: 13px; margin-bottom: 20px; }}
+  table {{ width: 100%; border-collapse: collapse; background: #111827; border: 1px solid #1f2937; border-radius: 10px; overflow: hidden; font-size: 13px; }}
+  th, td {{ padding: 10px 12px; border-bottom: 1px solid #1f2937; text-align: left; }}
+  th {{ background: #0f172a; color: #9ca3af; font-size: 12px; text-transform: uppercase; }}
+  td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
+  .box {{ background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 14px 18px; }}
+  .footer {{ margin-top: 28px; padding-top: 14px; border-top: 1px solid #1f2937; font-size: 12px; color: #9ca3af; }}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Before vs. After FTSE Risk Comparison</h1>
+  <div class="meta">Baseline: <strong>{b_name}</strong> &rarr; Candidate: <strong>{c_name}</strong> &middot; Generated {_esc(comp.generated_at)}</div>
+  <h2>1. Executive Quantitative Deltas</h2>
+  <table>
+    <thead><tr><th>Metric</th><th class="num">Baseline</th><th class="num">Candidate</th><th class="num">Delta</th></tr></thead>
+    <tbody>{rows_html}</tbody>
+  </table>
+  <h2>2. Candidate Portfolio Allocation</h2>
+  <table>
+    <thead><tr><th>Ticker</th><th>Sector</th><th class="num">Weight</th><th class="num">ADV</th><th>FTSE EM</th></tr></thead>
+    <tbody>{alloc_html}</tbody>
+  </table>
+  <h2>3. Key Diagnostic Improvements</h2>
+  <div class="box">{hl_html}</div>
+  <div class="footer">Diagnostic analytics software for institutional quantitative risk evaluation only; not licensed investment advice.</div>
 </div>
 </body>
 </html>
