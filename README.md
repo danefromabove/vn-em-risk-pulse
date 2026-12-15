@@ -1,0 +1,104 @@
+# VN EM Risk Pulse (`vn-em-risk-pulse`)
+
+> **Vietnam Emerging-Market Quant Audit, HOSE Microstructure Liquidity & Deflated Sharpe Gate Engine**
+
+Built for institutional funds, securities risk desks, and quant researchers preparing Vietnam equity portfolios for the post-FTSE Secondary Emerging Market regime (2026–2030). Complements upstream alpha research stacks with independent risk verification, HOSE ±7% limit-down liquidation modeling, FTSE EM investability checks, and Bailey–López de Prado anti-overfitting gates.
+
+---
+
+## Key Capabilities
+
+- **Tail-Risk & Concentration Engine (`risk_engine.py`):** Annualized return/volatility, Sharpe, Sortino, max drawdown & underwater streak, historical 95%/99% VaR & CVaR, inversion-protected 95% Cornish-Fisher VaR, beta, tracking error, information ratio, HHI, and Effective N. Zero-volatility safe.
+- **HOSE Microstructure Liquidity & FTSE EM Readiness (`liquidity_engine.py`):** Normal vs. ±7% limit-down stress Days-to-Liquidate (`2.5x` horizon / `60%` liquidity evaporation), square-root market impact, annualized transaction cost + VN sell-tax drag, `1d` / `5d` liquidation schedules, `A/B/C/D` grading, and FTSE investability screening (`ADV >= 20B VND`, `free float >= 15%`, remaining foreign ownership room `> 0%`). Handles zero-ADV positions cleanly without `ZeroDivisionError`.
+- **Anti-Overfit Statistical Validation (`validation_engine.py`):** Daily-frequency Probabilistic Sharpe Ratio (**PSR**), Deflated Sharpe Ratio (**DSR**) penalizing multiple-testing trial count `N`, Minimum Track Record Length (**MinTRL**), transaction cost sensitivity across `[0, 20, 40, 60, 100]` bps round-trip, and automated `PASS / WARN / FAIL` verdicts.
+- **Vietnam Macro & Tail Stress Scenarios (`stress_engine.py`):**
+  1. `2022_bond_margin_crunch`: Corporate bond & broker margin liquidation crunch
+  2. `foreign_em_outflow`: Passive EM rebalance risk-off outflow
+  3. `vnd_rate_hike_shock`: VND FX depreciation & SBV rate-hike compression
+  4. `hose_limit_down_crash`: Correlation-to-1 systemic tail crash (3 consecutive HOSE -7% floors)
+- **Dual Delivery Surface (`cli.py`, `api.py`, `reporter.py`, `static/index.html`):**
+  - Strict `allow_nan=False` JSON outputs (`audit.json`), Markdown (`audit.md`), and XSS-escaped standalone HTML5 B2B executive packs (`audit.html`)
+  - FastAPI REST service + zero-build interactive web cockpit (`GET /`)
+
+---
+
+## Verified Benchmark Snapshot
+
+From running `vn-risk-pulse` on our deterministic 756-day VN30 dataset (`seed=20260921`, `Rf=4.50%`):
+
+| Portfolio | Verdict | Liq. Grade | FTSE EM Ready | Gross / Net Return | Net Sharpe | DSR (Trials) | Max DD | 2022 Crunch |
+| --- | :---: | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **VN30 Core (10B VND)** | `FAIL` | **A** | **100.0%** | +20.39% / +19.79% | **0.888** | 0.473 (12) | -17.97% | -25.14% |
+| **FTSE EM 500B Mandate** | `FAIL` | **C** | **100.0%** | +20.02% / +19.72% | **0.865** | 0.527 (8) | -18.16% | -26.24% |
+| **Retail Concentrated (50B)** | `FAIL` | **B** | **60.0%** | +5.35% / +2.35% | **-0.000** | 0.005 (250) | **-26.27%** | **-29.65%** |
+
+Read the full quantitative breakdown in [docs/case-study-vn-em-post-ftse.md](docs/case-study-vn-em-post-ftse.md).
+
+---
+
+## Quickstart
+
+```bash
+# 1. Create virtual environment & install package with dev/test tools
+uv venv --python 3.13 .venv
+uv pip install --python .venv/bin/python -e ".[dev]"
+
+# Optional: add live Vietnam equity feed support via vnstock
+# uv pip install --python .venv/bin/python -e ".[dev,live]"
+
+# 2. Run test suite
+.venv/bin/pytest -v
+
+# 3. Generate flagship institutional audit bundle (JSON + MD + HTML)
+.venv/bin/vn-risk-pulse sample-case --out-dir out/sample-case
+
+# 4. Run audit on your custom PortfolioInput JSON
+.venv/bin/vn-risk-pulse audit --portfolio path/to/portfolio.json --out-dir out/custom
+
+# 5. Launch FastAPI server & interactive dashboard (http://127.0.0.1:8000)
+.venv/bin/vn-risk-pulse serve --host 127.0.0.1 --port 8000
+```
+
+---
+
+## REST API Endpoints
+
+| Method | Path | Description |
+| --- | --- | --- |
+| `GET` | `/` | Zero-build interactive quantitative cockpit (`static/index.html`) |
+| `GET` | `/api/health` | Service health & package version |
+| `GET` | `/api/universe` | 16-stock offline VN30 reference universe + FTSE metadata |
+| `GET` | `/api/sample-portfolio` | Default flagship VN30 Post-FTSE Core configuration |
+| `POST` | `/api/audit` | Run full quantitative audit returning `AuditReport` JSON |
+| `POST` | `/api/report/html` | Generate standalone XSS-safe HTML5 executive report |
+
+---
+
+## Architecture & Documentation
+
+```
+src/vn_em_risk_pulse/
+├── models.py            # Pydantic v2 schemas & finite-JSON validator
+├── data_provider.py     # Offline 16-stock VN30 simulator & optional vnstock live adapter
+├── risk_engine.py       # Sharpe/Sortino, VaR/CVaR, Cornish-Fisher, Drawdown, HHI
+├── liquidity_engine.py  # HOSE normal/-7% stress DTL, sqrt impact, FTSE EM readiness
+├── validation_engine.py # Daily PSR/DSR/MinTRL gate & TC sensitivity grid
+├── stress_engine.py     # 4 Vietnam macro/microstructure stress scenarios
+├── auditor.py           # End-to-end diagnostic orchestrator & rule alerts
+├── reporter.py          # Markdown & XSS-safe HTML5 report renderers
+├── cli.py               # vn-risk-pulse CLI (sample-case, audit, serve)
+├── api.py               # FastAPI server
+└── static/index.html    # Interactive web cockpit
+```
+
+- [Design Specification](docs/design/2026-12-15-vn-em-risk-pulse-design.md)
+- [Post-FTSE Case Study](docs/case-study-vn-em-post-ftse.md)
+- [B2B Offer Ladder & Regulatory Checklist](docs/b2b-offer-and-legal-checklist.md)
+
+---
+
+## License & Disclaimer
+
+Licensed under the [MIT License](LICENSE).
+
+*Disclaimer: `vn-em-risk-pulse` is open-source quantitative analytics software for research, risk engineering, and operational due diligence. It does not constitute licensed securities investment advice, discretionary asset management, or a solicitation to buy or sell any financial instrument.*
