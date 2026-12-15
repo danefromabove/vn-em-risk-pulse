@@ -23,6 +23,9 @@ if ! gh api -X POST "/repos/${REPO}/pages" -f build_type=workflow >/dev/null 2>&
   gh api -X PUT "/repos/${REPO}/pages" -f build_type=workflow >/dev/null
 fi
 
+echo "==> Triggering GitHub Pages workflow deployment..."
+gh workflow run pages.yml --repo "${REPO}" || true
+
 echo "==> Done! Live showcase will publish via .github/workflows/pages.yml at: ${PAGES_URL}"
 echo ""
 echo "Optional: Publish your GitHub Profile README to danefromabove/danefromabove:"
