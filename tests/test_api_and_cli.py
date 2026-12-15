@@ -93,3 +93,39 @@ def test_cli_sample_case_and_custom_audit(tmp_path: Path) -> None:
 
     missing_rc = cli_main(["audit", "--portfolio", str(tmp_path / "nope.json"), "--out-dir", str(custom_dir)])
     assert missing_rc == 2
+
+
+def test_cli_source_override_and_example_portfolios(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    import builtins
+
+    example_path = Path(__file__).resolve().parents[1] / "examples" / "retail_concentrated_portfolio.json"
+    out_dir = tmp_path / "example_out"
+    assert (
+        cli_main(
+            [
+                "audit",
+                "--portfolio",
+                str(example_path),
+                "--source",
+                "offline",
+                "--out-dir",
+                str(out_dir),
+            ]
+        )
+        == 0
+    )
+    assert (out_dir / "audit.json").is_file()
+
+    # Forcing live source without vnstock must return clean non-zero exit code without traceback crash
+    real_import = builtins.__import__
+
+    def fake_import(name, *args, **kwargs):  # type: ignore[no-untyped-def]
+        if name == "vnstock" or name.startswith("vnstock."):
+            raise ImportError("No module named 'vnstock'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", fake_import)
+    rc_live_missing = cli_main(
+        ["sample-case", "--source", "vnstock", "--out-dir", str(tmp_path / "live_missing")]
+    )
+    assert rc_live_missing == 1

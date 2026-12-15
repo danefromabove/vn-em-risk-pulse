@@ -1,0 +1,36 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-verify:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Create virtual environment and install dependencies
+        run: |
+          uv venv --python ${{ matrix.python-version }} .venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+
+      - name: Run pytest suite
+        run: .venv/bin/pytest -v
+
+      - name: Verify CLI sample-case & strict finite JSON output
+        run: |
+          .venv/bin/vn-risk-pulse sample-case --out-dir /tmp/ci-audit
+          .venv/bin/python -c "import json, pathlib; p = pathlib.Path('/tmp/ci-audit'); data = json.loads((p / 'audit.json').read_text()); json.dumps(data, allow_nan=False); assert (p / 'audit.md').stat().st_size > 500; assert (p / 'audit.html').stat().st_size > 1500"
+          .venv/bin/vn-risk-pulse audit --portfolio examples/retail_concentrated_portfolio.json --out-dir /tmp/ci-retail
+          .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-retail/audit.json').read_text()); json.dumps(data, allow_nan=False)"

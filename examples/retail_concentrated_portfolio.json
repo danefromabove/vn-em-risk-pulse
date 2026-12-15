@@ -1,0 +1,16 @@
+{
+  "name": "Retail Concentrated Speculative Portfolio",
+  "aum_vnd": 50000000000.0,
+  "holdings": [
+    {"ticker": "VHM", "weight": 0.35},
+    {"ticker": "VND", "weight": 0.25},
+    {"ticker": "TCB", "weight": 0.20},
+    {"ticker": "GAS", "weight": 0.20}
+  ],
+  "benchmark": "VNINDEX",
+  "num_trials": 250,
+  "tc_bps_round_trip": 50.0,
+  "adv_participation_cap": 0.10,
+  "annualized_turnover": 6.0,
+  "data_source": "offline"
+}

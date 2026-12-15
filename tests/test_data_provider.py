@@ -75,3 +75,56 @@ def test_vnstock_provider_raises_clear_error_when_missing(monkeypatch: pytest.Mo
     provider = VnstockDataProvider()
     with pytest.raises(RuntimeError, match="vnstock"):
         provider.load(["FPT", "VCB"])
+
+
+def test_vnstock_provider_parses_mocked_prices_and_computes_live_adv(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import sys
+    import types
+    import pandas as pd
+
+    dates = pd.bdate_range(end="2026-12-15", periods=30)
+
+    class _FakeQuote:
+        def __init__(self, symbol: str) -> None:
+            self.symbol = symbol
+
+        def history(self, start: str, end: str) -> pd.DataFrame:  # noqa: ARG002
+            if self.symbol == "VNINDEX":
+                return pd.DataFrame({"time": dates, "close": [1250.0 + i for i in range(30)]})
+            if self.symbol == "DGC":
+                # VCI thousand-VND close unit (100.0 = 100,000 VND) * 1.5M shares = 150B VND/day
+                return pd.DataFrame(
+                    {
+                        "time": dates,
+                        "close": [100.0 + 0.2 * i for i in range(30)],
+                        "volume": [1_500_000.0] * 30,
+                    }
+                )
+            return pd.DataFrame(
+                {
+                    "time": dates,
+                    "close": [98.0 + 0.1 * i for i in range(30)],
+                    "volume": [5_000_000.0] * 30,
+                }
+            )
+
+    class _FakeStock:
+        def __init__(self, symbol: str) -> None:
+            self.quote = _FakeQuote(symbol)
+
+    class _FakeVnstock:
+        def stock(self, symbol: str, source: str = "VCI") -> _FakeStock:  # noqa: ARG002
+            return _FakeStock(symbol)
+
+    fake_mod = types.ModuleType("vnstock")
+    fake_mod.Vnstock = _FakeVnstock  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "vnstock", fake_mod)
+
+    ds = VnstockDataProvider().load(["FPT", "DGC"], start="2026-10-01", end="2026-12-15")
+    assert ds.source == "vnstock"
+    assert list(ds.prices.columns) == ["FPT", "DGC"]
+    assert len(ds.prices) == 30
+    assert ds.metadata["FPT"].adv_vnd == VN30_UNIVERSE["FPT"].adv_vnd
+    assert ds.metadata["DGC"].adv_vnd > 140_000_000_000.0

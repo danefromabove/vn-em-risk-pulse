@@ -311,6 +311,24 @@ class OfflineVNDataProvider:
         )
 
 
+def _estimate_live_adv_vnd(df: pd.DataFrame, default_adv: float = 50_000_000_000.0) -> float:
+    """Estimate trailing 60-day ADV in VND, normalizing VCI thousand-VND close quotes when needed."""
+    if "volume" not in df.columns or "close" not in df.columns or df.empty:
+        return default_adv
+    tail = df.sort_values("time").tail(60)
+    close_s = pd.to_numeric(tail["close"], errors="coerce")
+    vol_s = pd.to_numeric(tail["volume"], errors="coerce")
+    valid_close = close_s.dropna()
+    if valid_close.empty:
+        return default_adv
+    scale = 1000.0 if float(valid_close.median()) < 1000.0 else 1.0
+    turnover = (close_s * scale * vol_s).dropna()
+    pos_turnover = turnover[turnover > 0.0]
+    if pos_turnover.empty:
+        return default_adv
+    return float(pos_turnover.mean())
+
+
 class VnstockDataProvider:
     """Live Vietnam market data adapter powered by optional `vnstock` dependency."""
 
@@ -347,18 +365,18 @@ class VnstockDataProvider:
                 df = hist.copy()
                 df["time"] = pd.to_datetime(df["time"])
                 series_map[sym] = df.set_index("time")["close"].astype(float).sort_index()
-                meta_out[sym] = VN30_UNIVERSE.get(
-                    sym,
-                    StockMetadata(
+                if sym in VN30_UNIVERSE:
+                    meta_out[sym] = VN30_UNIVERSE[sym]
+                else:
+                    meta_out[sym] = StockMetadata(
                         ticker=sym,
                         name=sym,
                         sector="Other",
-                        adv_vnd=50_000_000_000.0,
+                        adv_vnd=_estimate_live_adv_vnd(df),
                         free_float_pct=40.0,
                         foreign_room_left_pct=10.0,
                         ftse_em_candidate=False,
-                    ),
-                )
+                    )
 
             idx_hist = client.stock(symbol="VNINDEX", source="VCI").quote.history(
                 start=start_dt, end=end_dt
