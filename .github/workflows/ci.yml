@@ -36,3 +36,5 @@ jobs:
           .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-csv/audit.json').read_text()); json.dumps(data, allow_nan=False)"
           .venv/bin/vn-risk-pulse compare --baseline examples/retail_concentrated_portfolio.json --auto-ftse --out-dir /tmp/ci-cmp
           .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-cmp/comparison.json').read_text()); json.dumps(data, allow_nan=False); assert data['candidate']['liquidity']['ftse_investable_weight_pct'] == 100.0"
+          .venv/bin/vn-risk-pulse build-showcase --out-dir /tmp/ci-site
+          test -f /tmp/ci-site/index.html && test -f /tmp/ci-site/demo/ftse-comparison.html

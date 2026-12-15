@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VN EM Risk Pulse Audit — VN30 Post-FTSE Core Portfolio</title>
+<style>
+  :root {
+    --bg: #0b1120; --card: #111827; --border: #1f2937; --text: #e5e7eb; --muted: #9ca3af;
+    --accent: #38bdf8; --pass: #10b981; --warn: #f59e0b; --fail: #ef4444;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); margin: 0; padding: 32px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; }
+  .hdr { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid var(--border); padding-bottom: 18px; margin-bottom: 24px; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0 0 6px 0; font-size: 24px; color: #f9fafb; }
+  h2 { margin: 28px 0 12px 0; font-size: 16px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
+  .meta { color: var(--muted); font-size: 13px; }
+  .badges { display: flex; gap: 10px; }
+  .pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .pass { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.4); }
+  .warn { background: rgba(245,158,11,.18); color: #fbbf24; border: 1px solid rgba(245,158,11,.4); }
+  .fail { background: rgba(239,68,68,.18); color: #f87171; border: 1px solid rgba(239,68,68,.4); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .k { font-size: 12px; color: var(--muted); }
+  .v { font-size: 22px; font-weight: 700; margin-top: 4px; color: #f9fafb; }
+  .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  th { background: #0f172a; color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .neg { color: #f87171; font-weight: 600; }
+  .muted { color: var(--muted); }
+  ul { margin: 8px 0 0 18px; padding: 0; }
+  li { margin-bottom: 6px; }
+  .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hdr">
+    <div>
+      <h1>VN EM Risk Pulse — VN30 Post-FTSE Core Portfolio</h1>
+      <div class="meta">Source: offline &middot; Window: 2024-01-23 to 2026-12-15 (755 days) &middot; AUM: 10.00B VND &middot; Benchmark: VNINDEX</div>
+    </div>
+    <div class="badges">
+      <span class="pill fail">GATE: FAIL</span>
+      <span class="pill pass">LIQUIDITY: GRADE A</span>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">Annualized Return / Vol</div><div class="v">20.39% / 16.74%</div><div class="sub">Gross Sharpe: 0.92 &middot; Sortino: 1.37</div></div>
+    <div class="card"><div class="k">Net Return / Sharpe (40 bps)</div><div class="v">19.79% / 0.89</div><div class="sub">Annual drag: 72.2 bps incl. impact</div></div>
+    <div class="card"><div class="k">Deflated Sharpe Ratio (DSR)</div><div class="v">0.473</div><div class="sub">12 trials &middot; PSR: 0.945 &middot; MinTRL: 3.18 yrs</div></div>
+    <div class="card"><div class="k">Max Drawdown &amp; 95% CVaR</div><div class="v">-17.97%</div><div class="sub">DD streak: 269d &middot; 1d CVaR95: 2.29%</div></div>
+    <div class="card"><div class="k">HOSE Stress Exit / FTSE Share</div><div class="v">0.07d</div><div class="sub">FTSE Ready: 100.0% &middot; Effective N: 7.58</div></div>
+  </div>
+
+  <h2>1. Position Microstructure &amp; FTSE EM Readiness</h2>
+  <table>
+    <thead><tr><th>Ticker</th><th>Sector</th><th class="num">Weight</th><th class="num">Position</th><th class="num">ADV</th><th class="num">DTL Norm</th><th class="num">DTL Stress</th><th class="num">Impact (bps)</th><th class="num">FOL Left</th><th>FTSE EM</th></tr></thead>
+    <tbody><tr><td><strong>FPT</strong></td><td>Technology</td><td class='num'>18.0%</td><td class='num'>1.80B VND</td><td class='num'>620.00B VND</td><td class='num'>0.03d</td><td class='num'>0.07d</td><td class='num'>3.5</td><td class='num'>0.8%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>HPG</strong></td><td>Materials</td><td class='num'>16.0%</td><td class='num'>1.60B VND</td><td class='num'>820.00B VND</td><td class='num'>0.02d</td><td class='num'>0.05d</td><td class='num'>3.9</td><td class='num'>25.4%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>VCB</strong></td><td>Banking</td><td class='num'>14.0%</td><td class='num'>1.40B VND</td><td class='num'>310.00B VND</td><td class='num'>0.05d</td><td class='num'>0.11d</td><td class='num'>4.5</td><td class='num'>6.5%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>SSI</strong></td><td>Financials</td><td class='num'>12.0%</td><td class='num'>1.20B VND</td><td class='num'>710.00B VND</td><td class='num'>0.02d</td><td class='num'>0.04d</td><td class='num'>4.1</td><td class='num'>55.0%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>MWG</strong></td><td>Consumer Discretionary</td><td class='num'>10.0%</td><td class='num'>1.00B VND</td><td class='num'>430.00B VND</td><td class='num'>0.02d</td><td class='num'>0.06d</td><td class='num'>4.9</td><td class='num'>2.1%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>VHM</strong></td><td>Real Estate</td><td class='num'>10.0%</td><td class='num'>1.00B VND</td><td class='num'>460.00B VND</td><td class='num'>0.02d</td><td class='num'>0.05d</td><td class='num'>4.5</td><td class='num'>34.0%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>VNM</strong></td><td>Consumer Staples</td><td class='num'>10.0%</td><td class='num'>1.00B VND</td><td class='num'>260.00B VND</td><td class='num'>0.04d</td><td class='num'>0.10d</td><td class='num'>3.1</td><td class='num'>48.0%</td><td><span class='pill pass'>READY</span></td></tr>
+<tr><td><strong>CTG</strong></td><td>Banking</td><td class='num'>10.0%</td><td class='num'>1.00B VND</td><td class='num'>240.00B VND</td><td class='num'>0.04d</td><td class='num'>0.10d</td><td class='num'>4.7</td><td class='num'>3.2%</td><td><span class='pill pass'>READY</span></td></tr></tbody>
+  </table>
+
+  <h2>2. Transaction Cost Sensitivity Matrix</h2>
+  <table>
+    <thead><tr><th class="num">Round-Trip TC</th><th class="num">Annual Drag</th><th class="num">Net Return</th><th class="num">Net Sharpe</th></tr></thead>
+    <tbody><tr><td class='num'>0 bps</td><td class='num'>0.00%</td><td class='num'>20.39%</td><td class='num'>0.92</td></tr>
+<tr><td class='num'>20 bps</td><td class='num'>0.30%</td><td class='num'>20.09%</td><td class='num'>0.91</td></tr>
+<tr><td class='num'>40 bps</td><td class='num'>0.60%</td><td class='num'>19.79%</td><td class='num'>0.89</td></tr>
+<tr><td class='num'>60 bps</td><td class='num'>0.90%</td><td class='num'>19.49%</td><td class='num'>0.87</td></tr>
+<tr><td class='num'>100 bps</td><td class='num'>1.50%</td><td class='num'>18.89%</td><td class='num'>0.83</td></tr></tbody>
+  </table>
+
+  <h2>3. Vietnam Macro &amp; HOSE Stress Scenarios</h2>
+  <table>
+    <thead><tr><th>Scenario</th><th class="num">Impact</th><th class="num">Estimated Loss</th><th class="num">Stressed AUM</th><th>Worst Name</th><th class="num">Exit Horizon</th></tr></thead>
+    <tbody><tr><td><strong>2022 Bond &amp; Margin Liquidity Crunch</strong><div class='sub'>Severe domestic credit contraction, real-estate bond rollover stress, and cross-collateral broker margin liquidation across HOSE.</div></td><td class='num neg'>-25.14%</td><td class='num'>2.51B VND</td><td class='num'>7.49B VND</td><td>VHM (-38.0%)</td><td class='num'>0.07d</td></tr>
+<tr><td><strong>Foreign EM Rebalance / Passive Fund Outflow</strong><div class='sub'>Sudden global EM risk-off episode triggering ETF/passive outflows concentrated in FTSE EM-eligible mega-caps and liquid financials.</div></td><td class='num neg'>-14.30%</td><td class='num'>1.43B VND</td><td class='num'>8.57B VND</td><td>SSI (-18.0%)</td><td class='num'>0.05d</td></tr>
+<tr><td><strong>VND Depreciation &amp; Rate Hike Shock</strong><div class='sub'>USD/VND pressure prompts SBV liquidity sterilization and OMO/policy rate hikes, compressing leveraged real estate and valuation multiples.</div></td><td class='num neg'>-12.84%</td><td class='num'>1.28B VND</td><td class='num'>8.72B VND</td><td>VHM (-22.0%)</td><td class='num'>0.06d</td></tr>
+<tr><td><strong>Correlation-to-1 Systemic Tail Crash (3x HOSE -7% Floors)</strong><div class='sub'>Pairwise equity correlations spike to 1.0; all holdings hit three consecutive HOSE -7% floor limits with severe order-book bid evaporation.</div></td><td class='num neg'>-21.00%</td><td class='num'>2.10B VND</td><td class='num'>7.90B VND</td><td>FPT (-21.0%)</td><td class='num'>0.17d</td></tr></tbody>
+  </table>
+
+  <h2>4. Risk Warnings &amp; Recommendations</h2>
+  <div class="grid">
+    <div class="card"><strong>Warnings</strong><ul><li>Anti-overfit validation gate FAILED (DSR = 0.473, Net Sharpe @ 40 bps = 0.89).</li><li>Severe drawdown vulnerability in &#x27;2022 Bond &amp; Margin Liquidity Crunch&#x27;: -25.1% (2.51B VND).</li></ul></div>
+    <div class="card"><strong>Actionable Recommendations</strong><ul><li>Reduce strategy trial overfitting (currently 12 trials), lower turnover from 1.5x, or collect longer live out-of-sample evidence.</li><li>Introduce VN30 futures dynamic beta hedging or defensive cash buffer to cap stress loss within -20%.</li></ul></div>
+  </div>
+
+  <div class="footer">Generated at 2026-12-15T04:00:11+00:00 &middot; Diagnostic analytics software for institutional quantitative risk evaluation only; does not constitute licensed investment advice or execution brokerage.</div>
+</div>
+</body>
+</html>

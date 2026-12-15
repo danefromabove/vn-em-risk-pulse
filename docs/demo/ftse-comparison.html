@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>VN EM Risk Pulse Comparison — Retail Concentrated Speculative Portfolio</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b1120; color: #e5e7eb; margin: 0; padding: 32px; line-height: 1.5; }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+  h1 { margin: 0 0 8px 0; font-size: 22px; color: #f9fafb; }
+  h2 { margin: 26px 0 10px 0; font-size: 15px; text-transform: uppercase; letter-spacing: 0.06em; color: #38bdf8; }
+  .meta { color: #9ca3af; font-size: 13px; margin-bottom: 20px; }
+  table { width: 100%; border-collapse: collapse; background: #111827; border: 1px solid #1f2937; border-radius: 10px; overflow: hidden; font-size: 13px; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid #1f2937; text-align: left; }
+  th { background: #0f172a; color: #9ca3af; font-size: 12px; text-transform: uppercase; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .box { background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 14px 18px; }
+  .footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid #1f2937; font-size: 12px; color: #9ca3af; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Before vs. After FTSE Risk Comparison</h1>
+  <div class="meta">Baseline: <strong>Retail Concentrated Speculative Portfolio</strong> &rarr; Candidate: <strong>Retail Concentrated Speculative Portfolio (FTSE Rebalanced)</strong> &middot; Generated 2026-12-15T04:00:11+00:00</div>
+  <h2>1. Executive Quantitative Deltas</h2>
+  <table>
+    <thead><tr><th>Metric</th><th class="num">Baseline</th><th class="num">Candidate</th><th class="num">Delta</th></tr></thead>
+    <tbody><tr><td><strong>FTSE EM Investable Weight</strong></td><td class='num'>60.0%</td><td class='num'>100.0%</td><td class='num'>+40.0%</td></tr>
+<tr><td><strong>Liquidity Grade / Stress DTL</strong></td><td class='num'>Grade B (1.16d)</td><td class='num'>Grade A (0.52d)</td><td class='num'>-0.64d</td></tr>
+<tr><td><strong>Net Annual Return / Sharpe</strong></td><td class='num'>2.35% (-0.00)</td><td class='num'>12.26% (0.47)</td><td class='num'>+0.47 SR</td></tr>
+<tr><td><strong>Annualized Vol / Max Drawdown</strong></td><td class='num'>21.38% / -26.27%</td><td class='num'>18.54% / -22.62%</td><td class='num'>+3.65% DD</td></tr>
+<tr><td><strong>Est. Annual Cost Drag (incl. Impact)</strong></td><td class='num'>520.6 bps</td><td class='num'>111.6 bps</td><td class='num'>-409.0 bps</td></tr>
+<tr><td><strong>2022 Bond &amp; Margin Crunch Loss</strong></td><td class='num'>14.82B VND</td><td class='num'>13.68B VND</td><td class='num'>-1.15B VND</td></tr>
+<tr><td><strong>Effective N / Holdings Count</strong></td><td class='num'>3.77 (4 stocks)</td><td class='num'>5.88 (6 stocks)</td><td class='num'>+2.11</td></tr>
+<tr><td><strong>Deflated Sharpe Ratio (DSR)</strong></td><td class='num'>0.005 (250 trials)</td><td class='num'>0.025 (250 trials)</td><td class='num'>+0.020</td></tr></tbody>
+  </table>
+  <h2>2. Candidate Portfolio Allocation</h2>
+  <table>
+    <thead><tr><th>Ticker</th><th>Sector</th><th class="num">Weight</th><th class="num">ADV</th><th>FTSE EM</th></tr></thead>
+    <tbody><tr><td><strong>VHM</strong></td><td>Real Estate</td><td class='num'>20.00%</td><td class='num'>460.00B VND</td><td>READY</td></tr>
+<tr><td><strong>VND</strong></td><td>Financials</td><td class='num'>20.00%</td><td class='num'>390.00B VND</td><td>READY</td></tr>
+<tr><td><strong>FPT</strong></td><td>Technology</td><td class='num'>15.00%</td><td class='num'>620.00B VND</td><td>READY</td></tr>
+<tr><td><strong>HPG</strong></td><td>Materials</td><td class='num'>15.00%</td><td class='num'>820.00B VND</td><td>READY</td></tr>
+<tr><td><strong>VCB</strong></td><td>Banking</td><td class='num'>15.00%</td><td class='num'>310.00B VND</td><td>READY</td></tr>
+<tr><td><strong>VNM</strong></td><td>Consumer Staples</td><td class='num'>15.00%</td><td class='num'>260.00B VND</td><td>READY</td></tr></tbody>
+  </table>
+  <h2>3. Key Diagnostic Improvements</h2>
+  <div class="box"><ul><li>FTSE EM Investable Weight: 60.0% -&gt; 100.0% (+40.0%)</li><li>Net Sharpe @ base TC: -0.00 -&gt; 0.47 (+0.47)</li><li>Annual Cost Drag (incl. Impact): 520.6 bps -&gt; 111.6 bps (-409.0 bps)</li><li>2022 Bond &amp; Margin Crunch Loss: 14.82B -&gt; 13.68B VND (-1.15B VND)</li><li>Effective N Diversification: 3.77 -&gt; 5.88 (+2.11)</li></ul></div>
+  <div class="footer">Diagnostic analytics software for institutional quantitative risk evaluation only; not licensed investment advice.</div>
+</div>
+</body>
+</html>
