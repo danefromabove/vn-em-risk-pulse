@@ -1,8 +1,14 @@
 # VN EM Risk Pulse (`vn-em-risk-pulse`)
 
+[![CI](https://github.com/danefromabove/vn-em-risk-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/danefromabove/vn-em-risk-pulse/actions/workflows/ci.yml)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](pyproject.toml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+
 > **Vietnam Emerging-Market Quant Audit, HOSE Microstructure Liquidity & Deflated Sharpe Gate Engine**
 
 Built for institutional funds, securities risk desks, and quant researchers preparing Vietnam equity portfolios for the post-FTSE Secondary Emerging Market regime (2026–2030). Complements upstream alpha research stacks with independent risk verification, HOSE ±7% limit-down liquidation modeling, FTSE EM investability checks, and Bailey–López de Prado anti-overfitting gates.
+
+![VN EM Risk Pulse Interactive Cockpit](docs/assets/dashboard-preview.png)
 
 ---
 
@@ -52,8 +58,9 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 # 3. Generate flagship institutional audit bundle (JSON + MD + HTML)
 .venv/bin/vn-risk-pulse sample-case --out-dir out/sample-case
 
-# 4. Run audit on your custom PortfolioInput JSON
-.venv/bin/vn-risk-pulse audit --portfolio path/to/portfolio.json --out-dir out/custom
+# 4. Run audit on included example portfolios or live vnstock data feed
+.venv/bin/vn-risk-pulse audit --portfolio examples/retail_concentrated_portfolio.json --out-dir out/retail
+# .venv/bin/vn-risk-pulse sample-case --source vnstock --out-dir out/live-vn30
 
 # 5. Launch FastAPI server & interactive dashboard (http://127.0.0.1:8000)
 .venv/bin/vn-risk-pulse serve --host 127.0.0.1 --port 8000
@@ -94,6 +101,9 @@ src/vn_em_risk_pulse/
 - [Design Specification](docs/design/2026-12-15-vn-em-risk-pulse-design.md)
 - [Post-FTSE Case Study](docs/case-study-vn-em-post-ftse.md)
 - [B2B Offer Ladder & Regulatory Checklist](docs/b2b-offer-and-legal-checklist.md)
+- [Launch & Outreach Kit](docs/launch-and-outreach-kit.md)
+- [GitHub Actions CI Workflow](.github/workflows/ci.yml)
+- Example Portfolios: [`vn30_core_portfolio.json`](examples/vn30_core_portfolio.json), [`retail_concentrated_portfolio.json`](examples/retail_concentrated_portfolio.json)
 
 ---
 
