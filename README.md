@@ -1,10 +1,13 @@
 # VN EM Risk Pulse (`vn-em-risk-pulse`)
 
 [![CI](https://github.com/danefromabove/vn-em-risk-pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/danefromabove/vn-em-risk-pulse/actions/workflows/ci.yml)
+[![Live Showcase](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0284c7.svg)](https://danefromabove.github.io/vn-em-risk-pulse/)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](pyproject.toml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 > **Vietnam Emerging-Market Quant Audit, HOSE Microstructure Liquidity & Deflated Sharpe Gate Engine**
+
+**Live Interactive Report Showcase:** [https://danefromabove.github.io/vn-em-risk-pulse/](https://danefromabove.github.io/vn-em-risk-pulse/)
 
 Built for institutional funds, securities risk desks, and quant researchers preparing Vietnam equity portfolios for the post-FTSE Secondary Emerging Market regime (2026–2030). Complements upstream alpha research stacks with independent risk verification, HOSE ±7% limit-down liquidation modeling, FTSE EM investability checks, and Bailey–López de Prado anti-overfitting gates.
 
@@ -58,10 +61,11 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 # 3. Generate flagship institutional audit bundle (JSON + MD + HTML)
 .venv/bin/vn-risk-pulse sample-case --out-dir out/sample-case
 
-# 4. Run audit on included example JSON/CSV files or generate a Before-vs-After FTSE comparison
+# 4. Run audit on included example JSON/CSV files, local broker OHLCV (Decree 363/2026/ND-CP), or compare Before/After FTSE rebalance
 .venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --out-dir out/csv-audit
 .venv/bin/vn-risk-pulse compare --baseline examples/retail_concentrated_portfolio.json --auto-ftse --out-dir out/comparison
-# .venv/bin/vn-risk-pulse sample-case --source vnstock --out-dir out/live-vn30
+# .venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --source csv --prices-dir /path/to/ohlcv --out-dir out/live-csv
+# .venv/bin/vn-risk-pulse build-showcase --out-dir docs
 
 # 5. Launch FastAPI server & interactive dashboard (http://127.0.0.1:8000)
 .venv/bin/vn-risk-pulse serve --host 127.0.0.1 --port 8000
@@ -93,7 +97,7 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 src/vn_em_risk_pulse/
 ├── models.py            # Pydantic v2 schemas & finite-JSON validator
 ├── io_utils.py          # CSV (`ticker,value_vnd` / `weight`) & JSON client loaders
-├── data_provider.py     # Offline 16-stock VN30 simulator & optional vnstock live adapter
+├── data_provider.py     # Offline VN30 simulator, Decree 363 local CSV loader & Vnstock Gen 5/6 adapter
 ├── risk_engine.py       # Sharpe/Sortino, VaR/CVaR, Cornish-Fisher, Drawdown, HHI
 ├── liquidity_engine.py  # HOSE normal/-7% stress DTL, sqrt impact, FTSE EM readiness
 ├── validation_engine.py # Daily PSR/DSR/MinTRL gate & TC sensitivity grid
@@ -101,18 +105,24 @@ src/vn_em_risk_pulse/
 ├── auditor.py           # End-to-end diagnostic orchestrator & rule alerts
 ├── comparator.py        # Auto FTSE rebalance advisor & Before-vs-After delta engine
 ├── reporter.py          # Markdown & XSS-safe HTML5 audit & comparison renderers
-├── cli.py               # vn-risk-pulse CLI (sample-case, audit, import-csv, compare, serve)
+├── showcase.py          # Static GitHub Pages executive demo portal builder
+├── cli.py               # vn-risk-pulse CLI (sample-case, audit, import-csv, compare, build-showcase, serve)
 ├── api.py               # FastAPI server
 └── static/index.html    # Interactive web cockpit
 ```
 
+- [Live Executive Showcase](https://danefromabove.github.io/vn-em-risk-pulse/)
 - [Design Specification](docs/design/2026-12-15-vn-em-risk-pulse-design.md)
 - [Post-FTSE Case Study](docs/case-study-vn-em-post-ftse.md)
+- [Data Sources & Decree 363/2026/NĐ-CP Guide](docs/data-sources-and-decree-363.md)
 - [B2B Offer Ladder & Regulatory Checklist](docs/b2b-offer-and-legal-checklist.md)
 - [Launch & Outreach Kit](docs/launch-and-outreach-kit.md)
+- [10 Targeted Outreach Messages & ATS CV Kit](docs/outreach/10-targeted-outreach-and-cv-kit.md)
+- [GitHub Profile README Draft (`danefromabove`)](docs/profile/danefromabove-profile-README.md)
 - [Tier-1 B2B SOW Legal Template](docs/templates/tier1-audit-sow-template.md)
 - [30-Target Outreach CRM CSV](docs/templates/outreach-pipeline-template.csv)
-- [GitHub Actions CI Workflow](.github/workflows/ci.yml)
+- [GitHub Setup Script (`gh` Topics, About & Pages)](scripts/configure_github_repo.sh)
+- [GitHub Actions CI & Pages Workflows](.github/workflows/ci.yml) · [`pages.yml`](.github/workflows/pages.yml)
 - [Dockerfile](Dockerfile)
 - Example Inputs: [`vn30_core_portfolio.json`](examples/vn30_core_portfolio.json), [`retail_concentrated_portfolio.json`](examples/retail_concentrated_portfolio.json), [`client_holdings_sample.csv`](examples/client_holdings_sample.csv)
 

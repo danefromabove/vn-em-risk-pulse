@@ -43,8 +43,8 @@ Provider operates strictly as a quantitative software & data engineering vendor.
 - Upon receipt of full payment, Client owns exclusive rights to the generated audit reports (`audit.*`, `comparison.*`) and any Client-specific configuration files created exclusively under this SOW.
 - Provider retains all ownership and reuse rights over general-purpose algorithms, libraries, stress heuristics, and non-Client-identifying software components developed prior to or independently of Client's confidential data.
 
-### Clause 3.3 — Data Licensing & PDPL Compliance (Decree 13/2023/ND-CP & Vietnam PDPL)
-- Client warrants it holds valid licenses/permissions for any third-party vendor price/volume feeds supplied (`FiinPro`, `Bloomberg`, `LSEG`, broker APIs). Provider will not redistribute commercial vendor market feeds.
+### Clause 3.3 — Data Licensing & Decree 363 / PDPL Compliance (Decree 363/2026/NĐ-CP & Decree 13/2023/ND-CP)
+- Client warrants it holds valid licenses/permissions for any third-party vendor or securities-firm API feeds supplied (`FiinPro`, `Bloomberg`, `LSEG`, broker APIs, or Client-exported OHLCV CSVs processed locally under Decree 363/2026/NĐ-CP). Provider neither redistributes third-party market feeds nor retains Client broker API keys on external servers.
 - Input payloads consist solely of ticker symbols, portfolio weights/AUM, and execution cost assumptions. **Zero investor Personally Identifiable Information (PII), KYC records, or account identifiers** are ingested, processed, or stored.
 
 ### Clause 3.4 — Model Limitations & No Performance Warranty
