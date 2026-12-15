@@ -28,9 +28,11 @@ jobs:
       - name: Run pytest suite
         run: .venv/bin/pytest -v
 
-      - name: Verify CLI sample-case & strict finite JSON output
+      - name: Verify CLI sample-case, import-csv & compare outputs
         run: |
           .venv/bin/vn-risk-pulse sample-case --out-dir /tmp/ci-audit
           .venv/bin/python -c "import json, pathlib; p = pathlib.Path('/tmp/ci-audit'); data = json.loads((p / 'audit.json').read_text()); json.dumps(data, allow_nan=False); assert (p / 'audit.md').stat().st_size > 500; assert (p / 'audit.html').stat().st_size > 1500"
-          .venv/bin/vn-risk-pulse audit --portfolio examples/retail_concentrated_portfolio.json --out-dir /tmp/ci-retail
-          .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-retail/audit.json').read_text()); json.dumps(data, allow_nan=False)"
+          .venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --out-dir /tmp/ci-csv
+          .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-csv/audit.json').read_text()); json.dumps(data, allow_nan=False)"
+          .venv/bin/vn-risk-pulse compare --baseline examples/retail_concentrated_portfolio.json --auto-ftse --out-dir /tmp/ci-cmp
+          .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-cmp/comparison.json').read_text()); json.dumps(data, allow_nan=False); assert data['candidate']['liquidity']['ftse_investable_weight_pct'] == 100.0"
