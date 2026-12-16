@@ -6,10 +6,10 @@ Building production-grade tail-risk diagnostics, exchange microstructure liquidi
 
 ---
 
-### Flagship Live System & Case Study
+### Flagship Live Self-Serve App & Case Study
 
 - **Repo:** [`danefromabove/vn-em-risk-pulse`](https://github.com/danefromabove/vn-em-risk-pulse)
-- **Live Executive Showcase:** [https://danefromabove.github.io/vn-em-risk-pulse/](https://danefromabove.github.io/vn-em-risk-pulse/)
+- **Live Zero-Server CSV Checker & Weekly Pulse:** [https://danefromabove.github.io/vn-em-risk-pulse/](https://danefromabove.github.io/vn-em-risk-pulse/) *(drag & drop any portfolio CSV, run Before-vs-After FTSE comparison in-browser, or export A4 PDF)*
 
 **Verified Post-FTSE Benchmark Highlights (`756`-day deterministic VN30 regime, `seed=20260921`):**
 - **Scale & Microstructure Liquidity:** Scaling a 100% FTSE-ready VN30 basket from `10B VND` (**Grade A**, `0.07d` stress exit, `+20.39%` gross / `+19.79%` net, Net Sharpe `0.888`) to `500B VND` cuts 1-day exit capacity to `69.4%` and stretches worst-name HOSE ±7% stress exit to **`6.05d`** (`9.07d` under 3 consecutive limit-downs — **Grade C**).

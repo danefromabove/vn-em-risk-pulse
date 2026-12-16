@@ -1,8 +1,8 @@
 # 10 Targeted Outreach Messages & Quant/Risk ATS CV + LinkedIn Kit
 
-- **Handle:** `danefromabove` | **Identity Placeholders:** `[Họ tên]`, `[Email]`, `[LinkedIn URL]`
+- **Handle:** `danefromabove` | **Identity Placeholders:** `[Họ tên]`, `[Email]`, `[LinkedIn URL]` *(update once in `config/site.json` to wire all live web CTAs)*
 - **GitHub Repo:** `https://github.com/danefromabove/vn-em-risk-pulse`
-- **Live Showcase:** `https://danefromabove.github.io/vn-em-risk-pulse/`
+- **Live Self-Serve CSV Checker & Showcase:** `https://danefromabove.github.io/vn-em-risk-pulse/` *(prospects & recruiters can drop a CSV directly in-browser, inspect Before-vs-After FTSE rebalance deltas, save A4 PDF, or click pre-filled Audit / Hiring CTAs)*
 
 > **Legal Guardrail Check:** All Vietnam B2B messages restrict scope to quantitative risk diagnostic software (`CSV`/`JSON` → `HTML`/`MD`/`JSON`), client-owned Decree `363/2026/NĐ-CP` BYOD feeds, Decree `13/2023/ND-CP` PDPL zero-PII compliance, and explicitly exclude licensed investment advisory (*tư vấn đầu tư chứng khoán* under Law on Securities `54/2019/QH14`).
 

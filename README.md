@@ -61,10 +61,12 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 # 3. Generate flagship institutional audit bundle (JSON + MD + HTML)
 .venv/bin/vn-risk-pulse sample-case --out-dir out/sample-case
 
-# 4. Run audit on included example JSON/CSV files, local broker OHLCV (Decree 363/2026/ND-CP), or compare Before/After FTSE rebalance
+# 4. Run audit on included example JSON/CSV files, custom HOSE/HNX metadata, or 1-command Tier-1 client delivery
 .venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --out-dir out/csv-audit
 .venv/bin/vn-risk-pulse compare --baseline examples/retail_concentrated_portfolio.json --auto-ftse --out-dir out/comparison
-# .venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --source csv --prices-dir /path/to/ohlcv --out-dir out/live-csv
+.venv/bin/vn-risk-pulse deliver --client "Client Desk" --csv examples/client_holdings_sample.csv --out-dir out/client-pack
+# .venv/bin/vn-risk-pulse import-csv --csv examples/client_holdings_sample.csv --source csv --prices-dir /path/ohlcv --metadata-file examples/custom_metadata_sample.csv --out-dir out/live-csv
+# .venv/bin/vn-risk-pulse weekly-pulse --out-dir docs
 # .venv/bin/vn-risk-pulse build-showcase --out-dir docs
 
 # 5. Launch FastAPI server & interactive dashboard (http://127.0.0.1:8000)
@@ -104,14 +106,18 @@ src/vn_em_risk_pulse/
 ├── stress_engine.py     # 4 Vietnam macro/microstructure stress scenarios
 ├── auditor.py           # End-to-end diagnostic orchestrator & rule alerts
 ├── comparator.py        # Auto FTSE rebalance advisor & Before-vs-After delta engine
-├── reporter.py          # Markdown & XSS-safe HTML5 audit & comparison renderers
-├── showcase.py          # Static GitHub Pages executive demo portal builder
-├── cli.py               # vn-risk-pulse CLI (sample-case, audit, import-csv, compare, build-showcase, serve)
+├── reporter.py          # Print-ready (A4 @media print) Markdown & XSS-safe HTML5 renderers
+├── deliver.py           # One-command 6-file Tier-1 B2B client delivery & SOW bundle
+├── weekly_pulse.py      # Automated weekly diagnostics & bilingual LinkedIn post generator
+├── showcase.py          # Zero-server Self-Serve CSV Risk Checker & GitHub Pages builder
+├── site_config.py       # Single-source CTA & contact config loader (`config/site.json`)
+├── cli.py               # vn-risk-pulse CLI (sample-case, audit, import-csv, compare, deliver, weekly-pulse, build-showcase, serve)
 ├── api.py               # FastAPI server
 └── static/index.html    # Interactive web cockpit
 ```
 
-- [Live Executive Showcase](https://danefromabove.github.io/vn-em-risk-pulse/)
+- [Live Self-Serve Checker & Showcase](https://danefromabove.github.io/vn-em-risk-pulse/)
+- [Centralized Contact & CTA Config](config/site.json) (edit once to update web CTA links site-wide)
 - [Design Specification](docs/design/2026-12-15-vn-em-risk-pulse-design.md)
 - [Post-FTSE Case Study](docs/case-study-vn-em-post-ftse.md)
 - [Data Sources & Decree 363/2026/NĐ-CP Guide](docs/data-sources-and-decree-363.md)
@@ -122,9 +128,9 @@ src/vn_em_risk_pulse/
 - [Tier-1 B2B SOW Legal Template](docs/templates/tier1-audit-sow-template.md)
 - [30-Target Outreach CRM CSV](docs/templates/outreach-pipeline-template.csv)
 - [GitHub Setup Script (`gh` Topics, About & Pages)](scripts/configure_github_repo.sh)
-- [GitHub Actions CI & Pages Workflows](.github/workflows/ci.yml) · [`pages.yml`](.github/workflows/pages.yml)
+- [GitHub Actions CI, Pages & Weekly Pulse Workflows](.github/workflows/ci.yml) · [`pages.yml`](.github/workflows/pages.yml) · [`weekly-pulse.yml`](.github/workflows/weekly-pulse.yml)
 - [Dockerfile](Dockerfile)
-- Example Inputs: [`vn30_core_portfolio.json`](examples/vn30_core_portfolio.json), [`retail_concentrated_portfolio.json`](examples/retail_concentrated_portfolio.json), [`client_holdings_sample.csv`](examples/client_holdings_sample.csv)
+- Example Inputs: [`vn30_core_portfolio.json`](examples/vn30_core_portfolio.json), [`retail_concentrated_portfolio.json`](examples/retail_concentrated_portfolio.json), [`client_holdings_sample.csv`](examples/client_holdings_sample.csv), [`custom_metadata_sample.csv`](examples/custom_metadata_sample.csv)
 
 ---
 
