@@ -34,6 +34,18 @@
   ul { margin: 8px 0 0 18px; padding: 0; }
   li { margin-bottom: 6px; }
   .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+  .print-btn { cursor: pointer; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }
+  @page { size: A4; margin: 14mm; }
+  @media print {
+    body { background: #ffffff !important; color: #0f172a !important; padding: 0 !important; }
+    .no-print { display: none !important; }
+    .card, table { background: #f8fafc !important; border-color: #cbd5e1 !important; break-inside: avoid; }
+    th { background: #e2e8f0 !important; color: #334155 !important; }
+    td, th { border-bottom-color: #cbd5e1 !important; }
+    h1, .v { color: #0f172a !important; }
+    h2 { color: #0369a1 !important; }
+    .meta, .k, .sub, .footer, .muted { color: #475569 !important; }
+  }
 </style>
 </head>
 <body>
@@ -46,6 +58,7 @@
     <div class="badges">
       <span class="pill fail">GATE: FAIL</span>
       <span class="pill pass">LIQUIDITY: GRADE A</span>
+      <button type="button" class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
     </div>
   </div>
 
@@ -95,7 +108,7 @@
     <div class="card"><strong>Actionable Recommendations</strong><ul><li>Reduce strategy trial overfitting (currently 12 trials), lower turnover from 1.5x, or collect longer live out-of-sample evidence.</li><li>Introduce VN30 futures dynamic beta hedging or defensive cash buffer to cap stress loss within -20%.</li></ul></div>
   </div>
 
-  <div class="footer">Generated at 2026-12-15T04:00:11+00:00 &middot; Diagnostic analytics software for institutional quantitative risk evaluation only; does not constitute licensed investment advice or execution brokerage.</div>
+  <div class="footer">Generated at 2026-12-16T14:40:35+00:00 &middot; Diagnostic analytics software for institutional quantitative risk evaluation only; does not constitute licensed investment advice or execution brokerage.</div>
 </div>
 </body>
 </html>

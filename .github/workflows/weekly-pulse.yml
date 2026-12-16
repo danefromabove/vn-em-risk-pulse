@@ -1,0 +1,43 @@
+name: Weekly Automated Risk Pulse
+
+on:
+  schedule:
+    # Runs every Monday at 00:00 UTC (07:00 Asia/Ho_Chi_Minh)
+    - cron: "0 0 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-weekly-pulse:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Set up Python 3.13 & install dependencies
+        run: |
+          uv venv --python 3.13 .venv
+          uv pip install --python .venv/bin/python -e ".[dev]"
+
+      - name: Run unit tests & refresh docs/ showcase + weekly pulse
+        run: |
+          .venv/bin/pytest -q
+          .venv/bin/vn-risk-pulse build-showcase --out-dir docs
+          .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('docs/demo/weekly-pulse.json').read_text()); json.dumps(data, allow_nan=False)"
+
+      - name: Commit updated weekly pulse if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/
+          if git diff --staged --quiet; then
+            echo "No changes to docs/."
+          else
+            git commit -m "chore(weekly): refresh automated VN EM risk pulse showcase"
+            git push
+          fi

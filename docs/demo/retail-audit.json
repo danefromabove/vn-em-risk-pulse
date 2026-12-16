@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-15T04:00:11+00:00",
+  "generated_at": "2026-12-16T14:40:35+00:00",
   "data_source": "offline",
   "period_start": "2024-01-23",
   "period_end": "2026-12-15",
@@ -31,7 +31,8 @@
     "adv_participation_cap": 0.1,
     "annualized_turnover": 6.0,
     "data_source": "offline",
-    "prices_dir": null
+    "prices_dir": null,
+    "metadata_file": null
   },
   "risk": {
     "annualized_return": 0.05353621063736691,

@@ -37,4 +37,8 @@ jobs:
           .venv/bin/vn-risk-pulse compare --baseline examples/retail_concentrated_portfolio.json --auto-ftse --out-dir /tmp/ci-cmp
           .venv/bin/python -c "import json, pathlib; data = json.loads(pathlib.Path('/tmp/ci-cmp/comparison.json').read_text()); json.dumps(data, allow_nan=False); assert data['candidate']['liquidity']['ftse_investable_weight_pct'] == 100.0"
           .venv/bin/vn-risk-pulse build-showcase --out-dir /tmp/ci-site
-          test -f /tmp/ci-site/index.html && test -f /tmp/ci-site/demo/ftse-comparison.html
+          test -f /tmp/ci-site/index.html && test -f /tmp/ci-site/demo/universe-engine-data.json
+          .venv/bin/vn-risk-pulse weekly-pulse --out-dir /tmp/ci-site
+          test -f /tmp/ci-site/weekly/latest-post.md && test -f /tmp/ci-site/demo/weekly-pulse.html
+          .venv/bin/vn-risk-pulse deliver --client "CI Desk" --csv examples/client_holdings_sample.csv --out-dir /tmp/ci-deliver
+          test -f /tmp/ci-deliver/01-risk-audit.html && test -f /tmp/ci-deliver/04-sow-contract-draft.md && test -f /tmp/ci-deliver/06-raw-comparison.json

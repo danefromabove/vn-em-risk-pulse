@@ -2,7 +2,7 @@
 
 - **Baseline:** `Retail Concentrated Speculative Portfolio` (50.00B VND)
 - **Candidate:** `Retail Concentrated Speculative Portfolio (FTSE Rebalanced)` (50.00B VND)
-- **Generated:** `2026-12-15T04:00:11+00:00`
+- **Generated:** `2026-12-16T14:40:35+00:00`
 
 ## 1. Before vs. After Executive Delta
 

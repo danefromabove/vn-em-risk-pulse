@@ -1,6 +1,6 @@
 # VN EM Risk Pulse Audit: Retail Concentrated Speculative Portfolio
 
-- **Generated:** `2026-12-15T04:00:11+00:00` | **Source:** `offline` | **Window:** `2024-01-23` -> `2026-12-15` (755 trading days)
+- **Generated:** `2026-12-16T14:40:35+00:00` | **Source:** `offline` | **Window:** `2024-01-23` -> `2026-12-15` (755 trading days)
 - **AUM:** 50.00B VND | **Benchmark:** `VNINDEX` | **Validation Verdict:** **FAIL** | **Liquidity Grade:** **B**
 
 ## 1. Executive Scorecard
