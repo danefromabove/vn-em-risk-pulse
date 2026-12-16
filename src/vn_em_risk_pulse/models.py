@@ -79,6 +79,10 @@ class PortfolioInput(BaseModel):
         default=None,
         description="Directory containing <TICKER>.csv and VNINDEX.csv when data_source='csv'.",
     )
+    metadata_file: str | None = Field(
+        default=None,
+        description="Optional path to custom StockMetadata CSV overriding ADV/free-float/FOL.",
+    )
 
     @field_validator("name", "benchmark")
     @classmethod

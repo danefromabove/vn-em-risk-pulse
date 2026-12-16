@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 
 from vn_em_risk_pulse.data_provider import OfflineVNDataProvider, get_data_provider
+from vn_em_risk_pulse.io_utils import load_metadata_csv
 from vn_em_risk_pulse.liquidity_engine import compute_liquidity_metrics
 from vn_em_risk_pulse.models import (
     AuditReport,
@@ -131,6 +133,10 @@ def run_portfolio_audit(
     else:
         dataset = provider.load(tickers)
 
+    merged_metadata = dict(dataset.metadata)
+    if portfolio.metadata_file:
+        merged_metadata.update(load_metadata_csv(Path(portfolio.metadata_file)))
+
     weights = portfolio.weight_map()
     port_rets = compute_portfolio_returns(dataset.prices, weights)
     bench_rets = dataset.benchmark_prices.pct_change().dropna()
@@ -140,11 +146,11 @@ def run_portfolio_audit(
         portfolio_returns=port_rets,
         benchmark_returns=bench_rets,
         weights=weights,
-        metadata=dataset.metadata,
+        metadata=merged_metadata,
     )
     liquidity = compute_liquidity_metrics(
         portfolio=portfolio,
-        metadata=dataset.metadata,
+        metadata=merged_metadata,
         asset_vols=asset_vols,
     )
     validation = compute_validation_metrics(
@@ -155,7 +161,7 @@ def run_portfolio_audit(
     )
     stress_tests = run_vn_stress_tests(
         portfolio=portfolio,
-        metadata=dataset.metadata,
+        metadata=merged_metadata,
         risk=risk,
         liquidity=liquidity,
     )

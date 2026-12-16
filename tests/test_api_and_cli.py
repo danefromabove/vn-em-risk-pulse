@@ -230,3 +230,55 @@ def test_cli_build_showcase_generates_static_site(tmp_path: Path) -> None:
         assert json_file.is_file()
         parsed = json.loads(json_file.read_text(encoding="utf-8"))
         json.dumps(parsed, allow_nan=False)
+
+
+def test_cli_deliver_and_weekly_pulse_and_self_serve_showcase(tmp_path: Path) -> None:
+    root = Path(__file__).resolve().parents[1]
+    csv_path = root / "examples" / "client_holdings_sample.csv"
+
+    deliver_dir = tmp_path / "deliver_pack"
+    rc_del = cli_main(
+        [
+            "deliver",
+            "--client",
+            "Alpha <script>x</script>",
+            "--csv",
+            str(csv_path),
+            "--num-trials",
+            "250",
+            "--turnover",
+            "6.0",
+            "--out-dir",
+            str(deliver_dir),
+        ]
+    )
+    assert rc_del == 0
+    for fn in (
+        "01-risk-audit.html",
+        "02-before-after-ftse.html",
+        "03-executive-brief-vi-en.md",
+        "04-sow-contract-draft.md",
+        "05-raw-audit.json",
+        "06-raw-comparison.json",
+    ):
+        assert (deliver_dir / fn).is_file()
+
+    weekly_dir = tmp_path / "weekly_docs"
+    assert cli_main(["weekly-pulse", "--out-dir", str(weekly_dir)]) == 0
+    assert (weekly_dir / "weekly" / "latest-post.md").is_file()
+    assert (weekly_dir / "demo" / "weekly-pulse.html").is_file()
+
+    site_dir = tmp_path / "self_serve_site"
+    assert cli_main(["build-showcase", "--out-dir", str(site_dir)]) == 0
+    assert (site_dir / "demo" / "universe-engine-data.json").is_file()
+    assert (site_dir / "demo" / "weekly-pulse.html").is_file()
+    assert (site_dir / "weekly" / "latest-post.md").is_file()
+
+    eng_json = json.loads((site_dir / "demo" / "universe-engine-data.json").read_text(encoding="utf-8"))
+    json.dumps(eng_json, allow_nan=False)
+    assert len(eng_json["universe"]) == 16
+    assert len(eng_json["dates"]) > 700
+
+    idx_text = (site_dir / "index.html").read_text(encoding="utf-8")
+    for marker in ("csv-dropzone", "btn-run-self", "btn-compare-self", "@media print"):
+        assert marker in idx_text

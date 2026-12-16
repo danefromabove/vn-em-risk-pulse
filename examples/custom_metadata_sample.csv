@@ -1,0 +1,3 @@
+ticker,name,sector,adv_vnd,free_float_pct,foreign_room_left_pct,ftse_em_candidate
+TCB,Techcombank,Banking,540000000000,70.0,3.5,true
+DGC,Duc Giang Chemicals,Materials,210000000000,52.0,31.0,true

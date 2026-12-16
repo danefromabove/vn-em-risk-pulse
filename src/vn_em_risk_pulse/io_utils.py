@@ -7,6 +7,7 @@ import math
 from pathlib import Path
 from typing import Any
 
+from vn_em_risk_pulse.data_provider import StockMetadata
 from vn_em_risk_pulse.models import Holding, PortfolioInput
 
 
@@ -104,3 +105,67 @@ def load_portfolio_file(path: Path, **overrides: Any) -> PortfolioInput:
         updates = {k: v for k, v in overrides.items() if v is not None}
         return portfolio.model_copy(update=updates) if updates else portfolio
     raise ValueError(f"Unsupported portfolio file extension '{suffix}'; expected .json or .csv.")
+
+
+def _parse_bool(raw: str, default: bool) -> bool:
+    cleaned = raw.strip().lower()
+    if not cleaned:
+        return default
+    if cleaned in {"1", "true", "yes", "y"}:
+        return True
+    if cleaned in {"0", "false", "no", "n"}:
+        return False
+    raise ValueError(f"Invalid boolean flag for ftse_em_candidate: {raw!r}")
+
+
+def load_metadata_csv(csv_path: Path) -> dict[str, StockMetadata]:
+    """Load custom StockMetadata overrides for any HOSE/HNX ticker from a CSV file."""
+    if not csv_path.exists():
+        raise ValueError(f"Metadata CSV file not found: {csv_path}")
+
+    with csv_path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        if reader.fieldnames is None:
+            raise ValueError("Metadata CSV is empty or missing a header row.")
+        col_map = {col.strip().lower(): col for col in reader.fieldnames if col is not None}
+        required = {"ticker", "adv_vnd", "free_float_pct", "foreign_room_left_pct"}
+        missing = sorted(required - set(col_map))
+        if missing:
+            raise ValueError(f"Metadata CSV missing required column(s): {', '.join(missing)}")
+
+        rows = list(reader)
+        if not rows:
+            raise ValueError("Metadata CSV contains zero stock rows.")
+
+        out: dict[str, StockMetadata] = {}
+        for idx, row in enumerate(rows, start=2):
+            sym = (row.get(col_map["ticker"]) or "").strip().upper()
+            if not sym:
+                raise ValueError(f"Empty ticker on metadata CSV line {idx}.")
+            if sym in out:
+                raise ValueError(f"Duplicate ticker '{sym}' on metadata CSV line {idx}.")
+
+            adv_vnd = float((row.get(col_map["adv_vnd"]) or "0").replace(",", "").strip())
+            ff_pct = float((row.get(col_map["free_float_pct"]) or "0").replace(",", "").strip())
+            fol_pct = float((row.get(col_map["foreign_room_left_pct"]) or "0").replace(",", "").strip())
+            if adv_vnd < 0.0 or not math.isfinite(adv_vnd):
+                raise ValueError(f"Invalid adv_vnd for '{sym}' on metadata CSV line {idx}: {adv_vnd}")
+            if not (0.0 <= ff_pct <= 100.0) or not (0.0 <= fol_pct <= 100.0):
+                raise ValueError(f"Percentages for '{sym}' on line {idx} must be within [0, 100].")
+
+            name_val = (row.get(col_map.get("name", "")) or sym).strip() or sym
+            sector_val = (row.get(col_map.get("sector", "")) or "Other").strip() or "Other"
+            default_cand = adv_vnd >= 20_000_000_000.0 and ff_pct >= 15.0 and fol_pct > 0.0
+            cand_raw = row.get(col_map.get("ftse_em_candidate", "")) or ""
+            ftse_cand = _parse_bool(cand_raw, default_cand)
+
+            out[sym] = StockMetadata(
+                ticker=sym,
+                name=name_val,
+                sector=sector_val,
+                adv_vnd=adv_vnd,
+                free_float_pct=ff_pct,
+                foreign_room_left_pct=fol_pct,
+                ftse_em_candidate=ftse_cand,
+            )
+        return out

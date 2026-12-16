@@ -10,6 +10,7 @@ from pathlib import Path
 from vn_em_risk_pulse.auditor import run_portfolio_audit
 from vn_em_risk_pulse.comparator import compare_portfolios, suggest_ftse_rebalance
 from vn_em_risk_pulse.data_provider import sample_vn30_portfolio
+from vn_em_risk_pulse.deliver import deliver_client_package
 from vn_em_risk_pulse.io_utils import load_portfolio_file, load_portfolio_from_csv
 from vn_em_risk_pulse.models import AuditReport, ComparisonReport, PortfolioInput
 from vn_em_risk_pulse.reporter import (
@@ -19,6 +20,7 @@ from vn_em_risk_pulse.reporter import (
     render_markdown_report,
 )
 from vn_em_risk_pulse.showcase import build_showcase_site
+from vn_em_risk_pulse.weekly_pulse import generate_weekly_pulse
 
 
 def _write_report_bundle(report: AuditReport, out_dir: Path) -> None:
@@ -81,6 +83,7 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Override market data provider specified in the portfolio JSON.",
     )
     p_audit.add_argument("--prices-dir", type=Path, default=None, help="Directory of local <TICKER>.csv OHLCV files.")
+    p_audit.add_argument("--metadata-file", type=Path, default=None, help="Optional custom StockMetadata CSV overrides.")
 
     p_csv = sub.add_parser("import-csv", help="Import client holdings CSV (`ticker,value_vnd` or `weight`) and audit.")
     p_csv.add_argument("--csv", type=Path, required=True, help="Path to client CSV holdings file.")
@@ -91,7 +94,25 @@ def _build_parser() -> argparse.ArgumentParser:
     p_csv.add_argument("--turnover", type=float, default=2.0, help="Annual round-trip turnover.")
     p_csv.add_argument("--source", choices=["offline", "vnstock", "csv"], default="offline")
     p_csv.add_argument("--prices-dir", type=Path, default=None, help="Directory of local <TICKER>.csv OHLCV files.")
+    p_csv.add_argument("--metadata-file", type=Path, default=None, help="Optional custom StockMetadata CSV overrides.")
     p_csv.add_argument("--out-dir", type=Path, default=Path("out/csv-audit"))
+
+    p_del = sub.add_parser("deliver", help="Generate complete 6-file numbered Tier-1 client B2B delivery bundle.")
+    p_del.add_argument("--client", required=True, help="Client organization / desk name.")
+    p_del.add_argument("--csv", type=Path, required=True, help="Client holdings CSV or JSON file.")
+    p_del.add_argument("--metadata-file", type=Path, default=None, help="Optional custom StockMetadata CSV overrides.")
+    p_del.add_argument("--prices-dir", type=Path, default=None, help="Directory of local <TICKER>.csv OHLCV files.")
+    p_del.add_argument("--source", choices=["offline", "vnstock", "csv"], default="offline")
+    p_del.add_argument("--num-trials", type=int, default=20)
+    p_del.add_argument("--tc-bps", type=float, default=40.0)
+    p_del.add_argument("--turnover", type=float, default=2.0)
+    p_del.add_argument("--fee", type=float, default=2000.0, help="Fixed SOW fee in USD.")
+    p_del.add_argument("--out-dir", type=Path, default=Path("out/client-delivery"))
+
+    p_wp = sub.add_parser("weekly-pulse", help="Generate automated weekly risk pulse HTML/JSON & bilingual LinkedIn post.")
+    p_wp.add_argument("--out-dir", type=Path, default=Path("docs"))
+    p_wp.add_argument("--source", choices=["offline", "vnstock", "csv"], default="offline")
+    p_wp.add_argument("--prices-dir", type=Path, default=None)
 
     p_cmp = sub.add_parser("compare", help="Compare baseline portfolio vs candidate or auto FTSE rebalance.")
     p_cmp.add_argument("--baseline", type=Path, required=True, help="Baseline JSON or CSV portfolio.")
@@ -138,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.portfolio,
                 data_source=args.source,
                 prices_dir=str(args.prices_dir) if args.prices_dir is not None else None,
+                metadata_file=str(args.metadata_file) if args.metadata_file is not None else None,
             )
         except Exception as exc:
             print(f"Audit failed: {exc}", file=sys.stderr)
@@ -158,11 +180,55 @@ def main(argv: list[str] | None = None) -> int:
                 annualized_turnover=args.turnover,
                 data_source=args.source,
                 prices_dir=str(args.prices_dir) if args.prices_dir is not None else None,
+                metadata_file=str(args.metadata_file) if args.metadata_file is not None else None,
             )
         except Exception as exc:
             print(f"CSV import failed: {exc}", file=sys.stderr)
             return 1
         return _execute_audit(portfolio, args.out_dir)
+
+    if args.command == "deliver":
+        if not args.csv.exists():
+            print(f"Error: holdings file not found: {args.csv}", file=sys.stderr)
+            return 2
+        try:
+            audit_rep, comp_rep = deliver_client_package(
+                client_name=args.client,
+                holdings_path=args.csv,
+                out_dir=args.out_dir,
+                metadata_file=args.metadata_file,
+                prices_dir=args.prices_dir,
+                data_source=args.source,
+                num_trials=args.num_trials,
+                tc_bps_round_trip=args.tc_bps,
+                turnover=args.turnover,
+                fee_usd=args.fee,
+            )
+        except Exception as exc:
+            print(f"Delivery generation failed: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"[vn-risk-pulse] Delivered 6-file bundle for '{args.client}' -> "
+            f"FTSE={comp_rep.baseline.liquidity.ftse_investable_weight_pct:.0f}%->{comp_rep.candidate.liquidity.ftse_investable_weight_pct:.0f}%, "
+            f"Verdict={audit_rep.validation.gate_verdict}, Output={args.out_dir}"
+        )
+        return 0
+
+    if args.command == "weekly-pulse":
+        try:
+            comp_rep = generate_weekly_pulse(
+                args.out_dir,
+                data_source=args.source,
+                prices_dir=args.prices_dir,
+            )
+        except Exception as exc:
+            print(f"Weekly pulse failed: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"[vn-risk-pulse] Generated weekly pulse & bilingual post in {args.out_dir} "
+            f"(FTSE delta={comp_rep.deltas.delta_ftse_investable_weight_pct:+.1f}%)"
+        )
+        return 0
 
     if args.command == "compare":
         if not args.baseline.exists():

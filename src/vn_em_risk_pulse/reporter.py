@@ -191,6 +191,18 @@ def render_html_report(report: AuditReport) -> str:
   ul {{ margin: 8px 0 0 18px; padding: 0; }}
   li {{ margin-bottom: 6px; }}
   .footer {{ margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }}
+  .print-btn {{ cursor: pointer; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }}
+  @page {{ size: A4; margin: 14mm; }}
+  @media print {{
+    body {{ background: #ffffff !important; color: #0f172a !important; padding: 0 !important; }}
+    .no-print {{ display: none !important; }}
+    .card, table {{ background: #f8fafc !important; border-color: #cbd5e1 !important; break-inside: avoid; }}
+    th {{ background: #e2e8f0 !important; color: #334155 !important; }}
+    td, th {{ border-bottom-color: #cbd5e1 !important; }}
+    h1, .v {{ color: #0f172a !important; }}
+    h2 {{ color: #0369a1 !important; }}
+    .meta, .k, .sub, .footer, .muted {{ color: #475569 !important; }}
+  }}
 </style>
 </head>
 <body>
@@ -203,6 +215,7 @@ def render_html_report(report: AuditReport) -> str:
     <div class="badges">
       <span class="pill {_esc(verdict_cls)}">GATE: {_esc(val.gate_verdict)}</span>
       <span class="pill {'pass' if liq.liquidity_grade in {'A','B'} else 'warn' if liq.liquidity_grade == 'C' else 'fail'}">LIQUIDITY: GRADE {_esc(liq.liquidity_grade)}</span>
+      <button type="button" class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
     </div>
   </div>
 
@@ -367,12 +380,29 @@ def render_comparison_html(comp: ComparisonReport) -> str:
   td.num, th.num {{ text-align: right; font-variant-numeric: tabular-nums; }}
   .box {{ background: #111827; border: 1px solid #1f2937; border-radius: 10px; padding: 14px 18px; }}
   .footer {{ margin-top: 28px; padding-top: 14px; border-top: 1px solid #1f2937; font-size: 12px; color: #9ca3af; }}
+  .print-btn {{ cursor: pointer; background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 600; }}
+  @page {{ size: A4; margin: 14mm; }}
+  @media print {{
+    body {{ background: #ffffff !important; color: #0f172a !important; padding: 0 !important; }}
+    .no-print {{ display: none !important; }}
+    .box, table {{ background: #f8fafc !important; border-color: #cbd5e1 !important; break-inside: avoid; }}
+    th {{ background: #e2e8f0 !important; color: #334155 !important; }}
+    td, th {{ border-bottom-color: #cbd5e1 !important; }}
+    h1 {{ color: #0f172a !important; }}
+    h2 {{ color: #0369a1 !important; }}
+    .meta, .footer {{ color: #475569 !important; }}
+  }}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Before vs. After FTSE Risk Comparison</h1>
-  <div class="meta">Baseline: <strong>{b_name}</strong> &rarr; Candidate: <strong>{c_name}</strong> &middot; Generated {_esc(comp.generated_at)}</div>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+    <div>
+      <h1>Before vs. After FTSE Risk Comparison</h1>
+      <div class="meta">Baseline: <strong>{b_name}</strong> &rarr; Candidate: <strong>{c_name}</strong> &middot; Generated {_esc(comp.generated_at)}</div>
+    </div>
+    <button type="button" class="print-btn no-print" onclick="window.print()">Print / Save PDF</button>
+  </div>
   <h2>1. Executive Quantitative Deltas</h2>
   <table>
     <thead><tr><th>Metric</th><th class="num">Baseline</th><th class="num">Candidate</th><th class="num">Delta</th></tr></thead>
